@@ -61,6 +61,7 @@ import java.io.File;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -140,6 +141,9 @@ public class MainActivity extends AppCompatActivity
     private com.larv.ide.infrastructure.analysis.LanguageServerManager lspManager;
     private final List<com.larv.ide.infrastructure.model.Diagnostic> lspDiagnostics =
         new ArrayList<>();
+    /** LSP diagnostics are per-file; keep every file, not just the last one. */
+    private final Map<String, List<com.larv.ide.infrastructure.model.Diagnostic>>
+        lspDiagnosticsByFile = new LinkedHashMap<>();
     private final List<com.larv.ide.infrastructure.model.Diagnostic> compilerDiagnostics =
         new ArrayList<>();
     private final List<com.larv.ide.infrastructure.model.Diagnostic> inspectionDiagnostics =
@@ -584,10 +588,34 @@ public class MainActivity extends AppCompatActivity
         lspManager = new com.larv.ide.infrastructure.analysis.LanguageServerManager(
             getApplicationContext(), embeddedBackend);
         lspManager.setDiagnosticsCallback((file, list) -> {
+            String key = file == null ? "" : file;
+            if (list == null || list.isEmpty()) {
+                lspDiagnosticsByFile.remove(key);
+            } else {
+                lspDiagnosticsByFile.put(key, new ArrayList<>(list));
+            }
             lspDiagnostics.clear();
-            lspDiagnostics.addAll(list);
+            for (List<com.larv.ide.infrastructure.model.Diagnostic> perFile
+                    : lspDiagnosticsByFile.values()) {
+                lspDiagnostics.addAll(perFile);
+            }
             refreshProblems();
         });
+        lspManager.setStatusCallback((lang, state, detail) -> runOnUiThread(() -> {
+            if (com.larv.ide.infrastructure.analysis.LanguageServerManager.STATE_READY
+                    .equals(state)) {
+                statusText.setText(capitalize(lang) + " language server ready");
+            } else if (com.larv.ide.infrastructure.analysis.LanguageServerManager.STATE_FAILED
+                    .equals(state)) {
+                statusText.setText(capitalize(lang) + " language server failed: "
+                    + (detail == null ? "not installed?" : detail));
+            }
+        }));
+    }
+
+    private static String capitalize(String value) {
+        if (value == null || value.isEmpty()) return "";
+        return Character.toUpperCase(value.charAt(0)) + value.substring(1);
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -822,6 +850,7 @@ public class MainActivity extends AppCompatActivity
         currentProject = null;
         if (lspManager != null) lspManager.stopAll();
         lspDiagnostics.clear();
+        lspDiagnosticsByFile.clear();
         sessionManager.reset();
         if (projectIndexer != null) projectIndexer.cancelIndexing();
         openFiles.clear();
@@ -954,6 +983,7 @@ public class MainActivity extends AppCompatActivity
         compilerDiagnostics.clear();
         inspectionDiagnostics.clear();
         lspDiagnostics.clear();
+        lspDiagnosticsByFile.clear();
         if (inspectionManager != null) inspectionManager.cancelPending();
         if (editorFragment != null) editorFragment.clearDiagnostics();
         if (bottomPanelAdapter != null) {
@@ -1035,8 +1065,40 @@ public class MainActivity extends AppCompatActivity
                                        @NonNull EditorFragment.CompletionCallback callback) {
         OpenFile openFile = findOpenFile(file);
         String content = openFile != null ? openFile.getContent() : null;
-        completionManager.request(file, line, column, prefix, memberOf, content,
-            callback::onCompletions);
+        completionManager.request(file, line, column, prefix, memberOf, content, indexerItems -> {
+            String lang = lspLangFor(file);
+            if (lang == null || lspManager == null
+                    || !com.larv.ide.infrastructure.analysis.LanguageServerManager
+                        .isEnabled(prefs, lang)) {
+                callback.onCompletions(indexerItems);
+                return;
+            }
+            lspManager.requestCompletions(lang, file, line, column, lspItems -> {
+                if (lspItems.isEmpty()) {
+                    callback.onCompletions(indexerItems);
+                } else {
+                    callback.onCompletions(mergeCompletions(indexerItems, lspItems));
+                }
+            });
+        });
+    }
+
+    /** Server results first, then local index results not already present. */
+    private static List<com.larv.ide.infrastructure.completion.CompletionItem> mergeCompletions(
+            List<com.larv.ide.infrastructure.completion.CompletionItem> local,
+            List<com.larv.ide.infrastructure.completion.CompletionItem> server) {
+        List<com.larv.ide.infrastructure.completion.CompletionItem> merged =
+            new ArrayList<>(server.size() + local.size());
+        java.util.Set<String> labels = new java.util.HashSet<>();
+        for (com.larv.ide.infrastructure.completion.CompletionItem item : server) {
+            if (labels.add(item.getLabel())) merged.add(item);
+            if (merged.size() >= 80) return merged;
+        }
+        for (com.larv.ide.infrastructure.completion.CompletionItem item : local) {
+            if (labels.add(item.getLabel())) merged.add(item);
+            if (merged.size() >= 80) return merged;
+        }
+        return merged;
     }
 
     @Override
