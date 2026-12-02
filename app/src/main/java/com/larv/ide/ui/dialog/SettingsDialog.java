@@ -3,7 +3,9 @@ package com.larv.ide.ui.dialog;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.PorterDuff;
+import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.DisplayMetrics;
@@ -28,6 +30,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.content.ContextCompat;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.larv.ide.R;
@@ -90,53 +93,81 @@ public class SettingsDialog {
         final int accent = callbacks.accentColor();
         DisplayMetrics dm = activity.getResources().getDisplayMetrics();
         final boolean narrow = dm.widthPixels < dp(activity, 620);
+        final AlertDialog[] dialogRef = new AlertDialog[1];
 
-        // IntelliJ's dialog is a fixed-size window with a title bar, search,
-        // a navigation pane and a scrolling content pane. Using MATCH_PARENT
-        // here is essential: the two panes share space via layout weights.
         LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutParams(new ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.setBackgroundColor(ContextCompat.getColor(activity, R.color.background));
+        root.setBackgroundColor(ContextCompat.getColor(activity, R.color.dialog_background));
 
+        // ---- IntelliJ-style title bar -------------------------------------
+        LinearLayout titleBar = new LinearLayout(activity);
+        titleBar.setOrientation(LinearLayout.HORIZONTAL);
+        titleBar.setGravity(Gravity.CENTER_VERTICAL);
+        titleBar.setPadding(dp(activity, 20), dp(activity, 14),
+            dp(activity, 10), dp(activity, 8));
         TextView title = new TextView(activity);
         title.setText("Settings");
-        title.setTextSize(18);
+        title.setTextSize(20);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
-        title.setBackgroundColor(ContextCompat.getColor(activity, R.color.surface_variant));
-        title.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12));
-        root.addView(title);
-
-        TextInputLayout searchLayout = new TextInputLayout(activity, null,
-            com.google.android.material.R.attr.textInputStyle);
-        searchLayout.setHint("Search settings");
-        searchLayout.setStartIconDrawable(R.drawable.ic_search);
-        searchLayout.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
-        searchLayout.setBoxBackgroundColor(
-            ContextCompat.getColor(activity, R.color.surface));
-        searchLayout.setBoxCornerRadii(dp(activity, 10), dp(activity, 10),
-            dp(activity, 10), dp(activity, 10));
-        EditText search = new TextInputEditText(searchLayout.getContext());
-        search.setSingleLine(true);
-        search.setTextSize(14);
-        search.setBackground(null);
-        search.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
-        searchLayout.addView(search, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        searchLp.setMargins(dp(activity, 12), dp(activity, 10), dp(activity, 12), 0);
-        searchLayout.setLayoutParams(searchLp);
-        root.addView(searchLayout);
+        title.setLayoutParams(new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        titleBar.addView(title);
+        TextView close = new TextView(activity);
+        close.setText("\u2715");
+        close.setTextSize(17);
+        close.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
+        close.setPadding(dp(activity, 10), dp(activity, 4),
+            dp(activity, 10), dp(activity, 4));
+        close.setOnClickListener(v -> {
+            if (dialogRef[0] != null) dialogRef[0].dismiss();
+        });
+        titleBar.addView(close);
+        root.addView(titleBar);
 
         LinearLayout split = new LinearLayout(activity);
         split.setOrientation(narrow ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         split.setLayoutParams(new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        split.setPadding(0, dp(activity, 8), 0, 0);
         root.addView(split);
+
+        // ---- Navigation column --------------------------------------------
+        LinearLayout navColumn = new LinearLayout(activity);
+        navColumn.setOrientation(LinearLayout.VERTICAL);
+        navColumn.setBackgroundColor(ContextCompat.getColor(activity, R.color.surface_variant));
+        navColumn.setLayoutParams(narrow
+            ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.min(dp(activity, 270), (int) (dm.heightPixels * 0.37f)))
+            : new LinearLayout.LayoutParams(dp(activity, 262),
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        split.addView(navColumn);
+
+        TextInputLayout searchLayout = new TextInputLayout(activity, null,
+            com.google.android.material.R.attr.textInputStyle);
+        searchLayout.setHint("Search");
+        searchLayout.setStartIconDrawable(R.drawable.ic_search);
+        searchLayout.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
+        searchLayout.setBoxBackgroundColor(
+            ContextCompat.getColor(activity, R.color.dialog_background));
+        searchLayout.setBoxCornerRadii(dp(activity, 8), dp(activity, 8),
+            dp(activity, 8), dp(activity, 8));
+        searchLayout.setBoxStrokeColor(ContextCompat.getColor(activity, R.color.input_stroke));
+        EditText search = new TextInputEditText(searchLayout.getContext());
+        search.setSingleLine(true);
+        search.setTextSize(13);
+        search.setBackground(null);
+        search.setHintTextColor(ContextCompat.getColor(activity, R.color.text_disabled));
+        search.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
+        searchLayout.addView(search, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        searchLp.setMargins(dp(activity, 10), dp(activity, 10),
+            dp(activity, 10), dp(activity, 4));
+        searchLayout.setLayoutParams(searchLp);
+        navColumn.addView(searchLayout);
 
         // IntelliJ-style settings tree. Parents are expandable sections;
         // leaves are the actual settings pages.
@@ -162,24 +193,21 @@ public class SettingsDialog {
 
         final List<NavNode> allNodes = new ArrayList<>();
         collectNodes(tree, allNodes);
+        final Map<String, String> breadcrumbs = new LinkedHashMap<>();
+        buildBreadcrumbs(tree, "", breadcrumbs);
 
         // Build every pane ONCE so unsaved edits are not lost when switching
         // pages (the old implementation rebuilt and discarded them).
         final Map<String, LinearLayout> panes = new LinkedHashMap<>();
         final Map<String, ScrollView> scrollers = new LinkedHashMap<>();
         FrameLayout content = new FrameLayout(activity);
-        // Weight applies to HEIGHT in a vertical split and to WIDTH in a
-        // horizontal one. Using the wrong axis collapses the pane to 0 px,
-        // which made Settings invisible in portrait.
-        content.setLayoutParams(narrow
-            ? new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            : new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        content.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         for (NavNode node : allNodes) {
             LinearLayout pane = new LinearLayout(activity);
             pane.setOrientation(LinearLayout.VERTICAL);
-            pane.setPadding(dp(activity, 22), dp(activity, 12), dp(activity, 22), dp(activity, 20));
+            pane.setPadding(dp(activity, 24), dp(activity, 16),
+                dp(activity, 24), dp(activity, 24));
             buildSettingsPane(pane, activity, prefs, callbacks, node.id, accent);
             panes.put(node.id, pane);
 
@@ -190,9 +218,47 @@ public class SettingsDialog {
             content.addView(scroller);
         }
 
-        // The tree stays a vertical tree in BOTH orientations. In portrait it
-        // simply occupies the top portion of the dialog instead of becoming a
-        // cramped horizontal strip.
+        // ---- Content column with IntelliJ-style header --------------------
+        LinearLayout contentColumn = new LinearLayout(activity);
+        contentColumn.setOrientation(LinearLayout.VERTICAL);
+        contentColumn.setBackgroundColor(ContextCompat.getColor(activity, R.color.dialog_background));
+        contentColumn.setLayoutParams(narrow
+            ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+        LinearLayout contentHeader = new LinearLayout(activity);
+        contentHeader.setOrientation(LinearLayout.VERTICAL);
+        contentHeader.setPadding(dp(activity, 24), dp(activity, 12),
+            dp(activity, 24), dp(activity, 10));
+        final TextView breadcrumb = new TextView(activity);
+        breadcrumb.setTextSize(11);
+        breadcrumb.setTextColor(ContextCompat.getColor(activity, R.color.text_disabled));
+        breadcrumb.setPadding(0, 0, 0, dp(activity, 2));
+        contentHeader.addView(breadcrumb);
+        final TextView contentTitle = new TextView(activity);
+        contentTitle.setTextSize(20);
+        contentTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        contentTitle.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
+        contentHeader.addView(contentTitle);
+        contentColumn.addView(contentHeader);
+
+        View headerDivider = new View(activity);
+        headerDivider.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        headerDivider.setBackgroundColor(ContextCompat.getColor(activity, R.color.divider));
+        contentColumn.addView(headerDivider);
+        contentColumn.addView(content);
+        split.addView(contentColumn);
+
+        if (narrow) {
+            View divider = new View(activity);
+            divider.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            divider.setBackgroundColor(ContextCompat.getColor(activity, R.color.divider));
+            // Inserted between nav column and content column.
+            split.addView(divider, split.indexOfChild(contentColumn));
+        }
+
         LinearLayout navList = new LinearLayout(activity);
         navList.setOrientation(LinearLayout.VERTICAL);
         navList.setLayoutParams(new ViewGroup.LayoutParams(
@@ -200,22 +266,11 @@ public class SettingsDialog {
 
         ScrollView navHost = new ScrollView(activity);
         navHost.addView(navList);
-        navHost.setBackgroundColor(ContextCompat.getColor(activity, R.color.surface_variant));
-        navHost.setLayoutParams(narrow
-            ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                Math.min(dp(activity, 210), (int) (dm.heightPixels * 0.30f)))
-            : new LinearLayout.LayoutParams(dp(activity, 250),
-                ViewGroup.LayoutParams.MATCH_PARENT));
-        split.addView(navHost);
-
-        if (narrow) {
-            View divider = new View(activity);
-            divider.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 1));
-            divider.setBackgroundColor(ContextCompat.getColor(activity, R.color.divider));
-            split.addView(divider);
-        }
-        split.addView(content);
+        navHost.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        navHost.setVerticalScrollBarEnabled(false);
+        navHost.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        navColumn.addView(navHost);
 
         final String[] selected = {"appearance"};
         final Runnable[] renderNav = {null};
@@ -237,11 +292,15 @@ public class SettingsDialog {
             if (!anyVisible) {
                 TextView empty = new TextView(activity);
                 empty.setText("No matching settings");
-                empty.setTextSize(14);
+                empty.setTextSize(13);
                 empty.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
-                empty.setPadding(dp(activity, 16), dp(activity, 16), dp(activity, 16), dp(activity, 16));
+                empty.setPadding(dp(activity, 14), dp(activity, 18),
+                    dp(activity, 14), dp(activity, 18));
                 navList.addView(empty);
             }
+            NavNode current = findNode(allNodes, selected[0]);
+            breadcrumb.setText(breadcrumbs.getOrDefault(selected[0], ""));
+            contentTitle.setText(current != null ? current.label : "Settings");
             showPane(scrollers, selected[0]);
         };
         search.addTextChangedListener(new TextWatcher() {
@@ -251,14 +310,23 @@ public class SettingsDialog {
         });
         renderNav[0].run();
 
+        // ---- Footer --------------------------------------------------------
+        View footerDivider = new View(activity);
+        footerDivider.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        footerDivider.setBackgroundColor(ContextCompat.getColor(activity, R.color.divider));
+        root.addView(footerDivider);
+
         LinearLayout buttons = new LinearLayout(activity);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setGravity(Gravity.END);
-        buttons.setPadding(0, dp(activity, 10), 0, 0);
+        buttons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        buttons.setBackgroundColor(ContextCompat.getColor(activity, R.color.surface_variant));
+        buttons.setPadding(dp(activity, 16), dp(activity, 8),
+            dp(activity, 16), dp(activity, 8));
         root.addView(buttons);
 
         android.widget.Button cancelBtn = dialogButton(activity, "Cancel", accent, false);
-        android.widget.Button applyBtn = dialogButton(activity, "Apply", accent, true);
+        android.widget.Button applyBtn = dialogButton(activity, "Apply", accent, false);
         android.widget.Button okBtn = dialogButton(activity, "OK", accent, true);
         buttons.addView(cancelBtn);
         buttons.addView(applyBtn);
@@ -268,6 +336,7 @@ public class SettingsDialog {
             .setView(root)
             .setCancelable(true)
             .create();
+        dialogRef[0] = dialog;
 
         cancelBtn.setOnClickListener(v -> dialog.dismiss());
         applyBtn.setOnClickListener(v -> applySettings(activity, prefs, callbacks, panes));
@@ -282,7 +351,29 @@ public class SettingsDialog {
             int w = Math.min(dp(activity, 1080), (int) (dm.widthPixels * 0.96f));
             int h = Math.min(dp(activity, 780), (int) (dm.heightPixels * 0.92f));
             window.setLayout(w, h);
+            window.setBackgroundDrawableResource(R.color.dialog_background);
         }
+    }
+
+    private static void buildBreadcrumbs(List<NavNode> nodes, String parent,
+                                         Map<String, String> out) {
+        for (NavNode node : nodes) {
+            if (parent.isEmpty()) {
+                out.put(node.id, node.isLeaf() ? "Settings" : "");
+            } else {
+                out.put(node.id, parent);
+            }
+            buildBreadcrumbs(node.children, parent.isEmpty() ? node.label : parent, out);
+        }
+    }
+
+    private static NavNode findNode(List<NavNode> nodes, String id) {
+        for (NavNode node : nodes) {
+            if (node.id.equals(id)) return node;
+            NavNode found = findNode(node.children, id);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     private static void collectNodes(List<NavNode> nodes, List<NavNode> out) {
@@ -329,14 +420,28 @@ public class SettingsDialog {
 
     private static android.widget.Button dialogButton(Activity activity, String text,
                                                        int accent, boolean primary) {
-        android.widget.Button b = new android.widget.Button(activity, null, 0);
+        MaterialButton b = new MaterialButton(activity, null,
+            primary ? com.google.android.material.R.attr.materialButtonStyle : 0);
         b.setText(text);
         b.setTextSize(13);
-        b.setPadding(dp(activity, 14), dp(activity, 8), dp(activity, 14), dp(activity, 8));
+        b.setAllCaps(false);
+        b.setCornerRadius(dp(activity, 6));
+        b.setInsetTop(0);
+        b.setInsetBottom(0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(dp(activity, 34));
         if (primary) {
+            b.setBackgroundTintList(ColorStateList.valueOf(accent));
             b.setTextColor(ContextCompat.getColor(activity, R.color.text_on_primary));
-            b.setBackgroundColor(accent);
+        } else {
+            b.setBackgroundTintList(ColorStateList.valueOf(
+                android.graphics.Color.TRANSPARENT));
+            b.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
         }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(activity, 36));
+        lp.leftMargin = dp(activity, 8);
+        b.setLayoutParams(lp);
         return b;
     }
 
@@ -454,19 +559,29 @@ public class SettingsDialog {
      * Category tree
      * ========================================================================= */
 
-    /** One row of the settings tree: disclosure arrow, badge and label. */
+    /** One row of the IntelliJ-style settings tree. */
     private static LinearLayout treeRow(Activity activity, NavNode node, int depth,
                                         boolean selected, boolean expanded, int accent,
                                         boolean searching) {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(activity, 42));
-        row.setPadding(dp(activity, 8) + depth * dp(activity, 16), dp(activity, 10),
-            dp(activity, 10), dp(activity, 10));
-        row.setBackgroundColor(selected
-            ? ContextCompat.getColor(activity, R.color.primary_light)
-            : android.graphics.Color.TRANSPARENT);
+        row.setMinimumHeight(dp(activity, 30));
+        row.setPadding(dp(activity, 10) + depth * dp(activity, 14), dp(activity, 5),
+            dp(activity, 10), dp(activity, 5));
+        if (selected) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(ContextCompat.getColor(activity, R.color.settings_selection));
+            bg.setCornerRadius(dp(activity, 6));
+            row.setBackground(bg);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.setMargins(dp(activity, 6), dp(activity, 1),
+                dp(activity, 6), dp(activity, 1));
+            row.setLayoutParams(rowLp);
+        } else {
+            row.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        }
 
         if (node.isLeaf()) {
             View spacer = new View(activity);
@@ -477,34 +592,33 @@ public class SettingsDialog {
             chevron.setImageResource(R.drawable.ic_chevron_right);
             chevron.setColorFilter(ContextCompat.getColor(activity, R.color.text_secondary));
             chevron.setRotation(expanded && !searching ? 90f : 0f);
-            chevron.setLayoutParams(new LinearLayout.LayoutParams(dp(activity, 14), dp(activity, 14)));
+            chevron.setLayoutParams(new LinearLayout.LayoutParams(
+                dp(activity, 12), dp(activity, 12)));
             row.addView(chevron);
         }
 
-        TextView badge = new TextView(activity);
-        badge.setText(node.badge);
-        badge.setTextSize(12);
-        badge.setTypeface(null, android.graphics.Typeface.BOLD);
-        badge.setGravity(Gravity.CENTER);
-        badge.setTextColor(ContextCompat.getColor(activity,
-            selected ? R.color.text_on_primary : R.color.text_primary));
-        badge.setBackgroundColor(selected ? accent
-            : ContextCompat.getColor(activity, R.color.surface_variant));
-        badge.setWidth(dp(activity, 24));
-        badge.setHeight(dp(activity, 24));
-        row.addView(badge);
+        TextView icon = new TextView(activity);
+        icon.setText(node.badge);
+        icon.setTextSize(12);
+        icon.setTypeface(null, android.graphics.Typeface.BOLD);
+        icon.setGravity(Gravity.CENTER);
+        icon.setTextColor(ContextCompat.getColor(activity,
+            selected ? R.color.text_on_primary : R.color.text_secondary));
+        icon.setWidth(dp(activity, 20));
+        row.addView(icon);
 
         TextView label = new TextView(activity);
         label.setText(node.label);
-        label.setTextSize(node.isLeaf() ? 14 : 15);
+        label.setTextSize(13);
         if (!node.isLeaf()) label.setTypeface(null, android.graphics.Typeface.BOLD);
-        label.setTextColor(selected
-            ? ContextCompat.getColor(activity, R.color.ide_accent)
-            : ContextCompat.getColor(activity, R.color.text_primary));
+        label.setTextColor(ContextCompat.getColor(activity,
+            selected ? R.color.text_on_primary : R.color.text_primary));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.leftMargin = dp(activity, 10);
+        lp.leftMargin = dp(activity, 8);
         label.setLayoutParams(lp);
+        label.setMaxLines(1);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         row.addView(label);
         return row;
     }
@@ -892,8 +1006,8 @@ public class SettingsDialog {
         label.setText(text);
         label.setTextSize(13);
         label.setTypeface(null, android.graphics.Typeface.BOLD);
-        label.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
-        label.setPadding(0, dp(activity, 14), 0, dp(activity, 6));
+        label.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
+        label.setPadding(0, dp(activity, 18), 0, dp(activity, 6));
         return label;
     }
 
@@ -908,8 +1022,11 @@ public class SettingsDialog {
 
     private static View divider(Activity activity) {
         View div = new View(activity);
-        div.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        lp.topMargin = dp(activity, 10);
+        lp.bottomMargin = dp(activity, 4);
+        div.setLayoutParams(lp);
         div.setBackgroundColor(ContextCompat.getColor(activity, R.color.divider));
         return div;
     }
