@@ -28,6 +28,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.content.ContextCompat;
 
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 import com.larv.ide.R;
 
 import java.util.ArrayList;
@@ -107,17 +109,27 @@ public class SettingsDialog {
         title.setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12));
         root.addView(title);
 
-        EditText search = new EditText(activity);
-        search.setHint("Search settings...");
+        TextInputLayout searchLayout = new TextInputLayout(activity, null,
+            com.google.android.material.R.attr.textInputStyle);
+        searchLayout.setHint("Search settings");
+        searchLayout.setStartIconDrawable(R.drawable.ic_search);
+        searchLayout.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
+        searchLayout.setBoxBackgroundColor(
+            ContextCompat.getColor(activity, R.color.surface));
+        searchLayout.setBoxCornerRadii(dp(activity, 10), dp(activity, 10),
+            dp(activity, 10), dp(activity, 10));
+        EditText search = new TextInputEditText(searchLayout.getContext());
         search.setSingleLine(true);
         search.setTextSize(14);
-        search.setBackground(ContextCompat.getDrawable(activity, R.drawable.edittext_ide));
+        search.setBackground(null);
         search.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
+        searchLayout.addView(search, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         searchLp.setMargins(dp(activity, 12), dp(activity, 10), dp(activity, 12), 0);
-        search.setLayoutParams(searchLp);
-        root.addView(search);
+        searchLayout.setLayoutParams(searchLp);
+        root.addView(searchLayout);
 
         LinearLayout split = new LinearLayout(activity);
         split.setOrientation(narrow ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);

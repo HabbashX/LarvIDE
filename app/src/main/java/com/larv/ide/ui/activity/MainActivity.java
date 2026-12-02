@@ -32,6 +32,9 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.viewpager2.widget.ViewPager2;
@@ -158,6 +161,12 @@ public class MainActivity extends AppCompatActivity
     boolean leftWindowVisible = true;
     boolean bottomWindowVisible = true;
     boolean editorMaximized = false;
+    boolean fullScreen = false;
+    View menuBarView;
+    View statusBarView;
+    /** Set by Search Everywhere / Structure before an async file open. */
+    String pendingRevealFile;
+    int pendingRevealLine;
 
 
 
@@ -175,6 +184,8 @@ public class MainActivity extends AppCompatActivity
         applySelectedTheme();
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        menuBarView = findViewById(R.id.menuBar);
+        statusBarView = findViewById(R.id.statusBar);
 
         fileTreeDrag = new FileTreeDragController(this);
         initViews();
@@ -416,6 +427,20 @@ public class MainActivity extends AppCompatActivity
         ProjectManager.setCppEnabled(
             com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime.isEmbeddedReady(this));
         enforceRuntimeGate();
+        if (fullScreen) {
+            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
+                getWindow(), getWindow().getDecorView());
+            controller.hide(WindowInsetsCompat.Type.systemBars());
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (fullScreen) {
+            toggleFullScreen();
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override
@@ -503,8 +528,9 @@ public class MainActivity extends AppCompatActivity
         applyGlassBackground();
 
         bottomPanelAdapter = new BottomPanelAdapter(this);
+        bottomPanelAdapter.getStructureFragment().setListener(this::goToLineInEditor);
         bottomViewPager.setAdapter(bottomPanelAdapter);
-        bottomViewPager.setOffscreenPageLimit(4);
+        bottomViewPager.setOffscreenPageLimit(5);
 
         new TabLayoutMediator(bottomTabLayout, bottomViewPager, (tab, position) -> {
             String title;
@@ -512,6 +538,7 @@ public class MainActivity extends AppCompatActivity
                 case 1: title = "Problems"; break;
                 case 2: title = "Preview"; break;
                 case 3: title = "Terminal"; break;
+                case 4: title = "Structure"; break;
                 default: title = getString(R.string.run_code); break;
             }
             tab.setText(title);
@@ -970,6 +997,9 @@ public class MainActivity extends AppCompatActivity
                         autosaveHandler.postDelayed(autosaveRunnable, 1000);
                     }
                     scheduleInspection(file, content, false);
+                    if (bottomPanelAdapter != null) {
+                        bottomPanelAdapter.getStructureFragment().setSource(file, content);
+                    }
                     String lspLang = lspLangFor(file);
                     if (lspLang != null && lspManager != null) {
                         lspManager.change(lspLang, file, content);
@@ -1397,6 +1427,107 @@ public class MainActivity extends AppCompatActivity
             bottomResizer.setVisibility(bottomWindowVisible ? View.VISIBLE : View.GONE);
             statusText.setText("Layout restored");
         }
+    }
+
+    /** Immersive mode: hide system bars and the app's menu/status bars. */
+    void toggleFullScreen() {
+        fullScreen = !fullScreen;
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
+            getWindow(), getWindow().getDecorView());
+        if (fullScreen) {
+            controller.hide(WindowInsetsCompat.Type.systemBars());
+            controller.setSystemBarsBehavior(
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (menuBarView != null) menuBarView.setVisibility(View.GONE);
+            if (statusBarView != null) statusBarView.setVisibility(View.GONE);
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars());
+            if (menuBarView != null) menuBarView.setVisibility(View.VISIBLE);
+            if (statusBarView != null) statusBarView.setVisibility(View.VISIBLE);
+        }
+        statusText.setText(fullScreen ? "Full screen — swipe to show system bars" : "Full screen off");
+    }
+
+    /** Search files, indexed symbols and common actions in one place. */
+    void showSearchEverywhere() {
+        List<com.larv.ide.ui.dialog.SearchEverywhereDialog.Action> actions =
+            new ArrayList<>();
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Search in Project", () -> projectActions.showProjectSearchDialog()));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Find in Current File", () -> {
+                if (editorFragment != null) editorFragment.execAction("find");
+            }));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Save All", () -> editorTabs.saveAllFiles()));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "New File", () -> projectActions.showNewFileDialog()));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "New Folder", () -> projectActions.showNewFolderDialog()));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Run", () -> runController.compileAndRun()));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Compile", () -> runController.compileAndRun()));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Open Terminal", () -> runController.openEmbeddedTerminal()));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Packages…", this::showPackageBrowser));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Toggle Project Panel", this::toggleLeftWindow));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Toggle Bottom Panel", this::toggleBottomWindow));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Maximize Editor", this::toggleMaximizeEditor));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Full Screen", this::toggleFullScreen));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "Settings…", this::showSettingsDialog));
+        actions.add(new com.larv.ide.ui.dialog.SearchEverywhereDialog.Action(
+            "About", this::showAboutDialog));
+
+        com.larv.ide.ui.dialog.SearchEverywhereDialog.show(this, projectIndexer,
+            fileTreeAdapter.getAllFilePaths(), actions,
+            new com.larv.ide.ui.dialog.SearchEverywhereDialog.Listener() {
+                @Override public void onFileSelected(String path) {
+                    openFileInEditor(new File(path));
+                }
+
+                @Override public void onSymbolSelected(String file, int line) {
+                    goToLineInEditor(file, line);
+                }
+            });
+    }
+
+    /** Open a file (if needed) and place the caret on a 1-based line. */
+    void goToLineInEditor(String file, int line) {
+        if (file == null || file.isEmpty()) return;
+        int target = Math.max(1, line);
+        OpenFile open = findOpenFile(file);
+        if (open != null) {
+            int index = indexOfOpenFile(file);
+            if (index >= 0) {
+                if (!file.equals(currentEditorFile)) switchToEditorTab(index);
+                if (editorFragment != null) editorFragment.revealLine(target);
+            }
+            return;
+        }
+        pendingRevealFile = file;
+        pendingRevealLine = target;
+        openFileInEditor(new File(file));
+    }
+
+    /** Called by the editor tab controller after a file's content is pushed. */
+    void revealPendingLine(String filePath) {
+        if (pendingRevealFile == null || !pendingRevealFile.equals(filePath)) return;
+        int line = pendingRevealLine;
+        pendingRevealFile = null;
+        pendingRevealLine = 0;
+        if (editorFragment != null) editorFragment.revealLine(Math.max(1, line));
+    }
+
+    void showPackageBrowser() {
+        if (embeddedBackend == null) return;
+        com.larv.ide.ui.dialog.PackageBrowserDialog.show(this, embeddedBackend);
     }
 
     @Override

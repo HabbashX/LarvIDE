@@ -79,6 +79,9 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_redo) {
             runOnCurrentEditor(f -> f.execAction("redo"));
             return true;
+        } else if (itemId == R.id.menu_search_everywhere) {
+            activity.showSearchEverywhere();
+            return true;
         } else if (itemId == R.id.menu_find) {
             runOnCurrentEditor(f -> f.execAction("find"));
             return true;
@@ -93,6 +96,9 @@ final class MainMenuController {
             return true;
         } else if (itemId == R.id.menu_expand_editor) {
             activity.toggleMaximizeEditor();
+            return true;
+        } else if (itemId == R.id.menu_fullscreen) {
+            activity.toggleFullScreen();
             return true;
         } else if (itemId == R.id.menu_run) {
             activity.runController.compileAndRun();
@@ -159,6 +165,9 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_settings) {
             activity.showSettingsDialog();
             return true;
+        } else if (itemId == R.id.menu_packages) {
+            activity.showPackageBrowser();
+            return true;
         } else if (itemId == R.id.menu_about) {
             activity.showAboutDialog();
             return true;
@@ -187,6 +196,10 @@ final class MainMenuController {
         android.view.MenuItem expandItem = menu.findItem(R.id.menu_expand_editor);
         if (expandItem != null) {
             expandItem.setChecked(activity.editorMaximized);
+        }
+        android.view.MenuItem fullScreenItem = menu.findItem(R.id.menu_fullscreen);
+        if (fullScreenItem != null) {
+            fullScreenItem.setChecked(activity.fullScreen);
         }
     }
 

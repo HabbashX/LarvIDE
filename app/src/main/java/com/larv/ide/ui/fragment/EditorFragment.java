@@ -208,6 +208,14 @@ public class EditorFragment extends Fragment {
         }
     }
 
+    /** Move the caret to a 1-based line and scroll it into view. */
+    public void revealLine(int line) {
+        if (isReady && webView != null && line > 0) {
+            webView.post(() -> webView.evaluateJavascript(
+                "window.revealLine(" + line + ");", null));
+        }
+    }
+
     public void applyEditorSettings(int fontSize, int tabSize, boolean lineNumbers, boolean wordWrap) {
         applyEditorSettings(fontSize, tabSize, lineNumbers, wordWrap,
             false, true, true, "jetbrains");

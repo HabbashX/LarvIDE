@@ -191,6 +191,31 @@ public class FileTreeAdapter extends RecyclerView.Adapter<FileTreeAdapter.FileVi
         }
     }
 
+    /** Every indexed file path, used by Search Everywhere. */
+    public List<String> getAllFilePaths() {
+        List<String> out = new ArrayList<>();
+        collectFilePaths(rootNodes, out);
+        return out;
+    }
+
+    private static void collectFilePaths(List<FileNode> nodes, List<String> out) {
+        for (FileNode node : nodes) {
+            if (node.getType() == FileNode.Type.FILE) {
+                out.add(node.getPath());
+            } else {
+                collectFilePaths(node.getChildren(), out);
+            }
+        }
+    }
+
+    /** Find a file path by its basename (Search Everywhere symbol jump). */
+    public String findPathByName(String fileName) {
+        for (String path : getAllFilePaths()) {
+            if (path.endsWith("/" + fileName) || path.equals(fileName)) return path;
+        }
+        return null;
+    }
+
     public FileNode findNodeByPath(String path) {
         return findNodeRecursive(rootNodes, path);
     }

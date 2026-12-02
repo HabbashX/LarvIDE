@@ -2,6 +2,10 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item
+        android:id="@+id/menu_search_everywhere"
+        android:title="Search Everywhere..." />
+
+    <item
         android:id="@+id/menu_find"
         android:title="Find in File..." />
 

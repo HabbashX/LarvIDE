@@ -97,6 +97,11 @@ final class EditorTabsController {
         OpenFile openFile = activity.findOpenFile(filePath);
         if (openFile != null) {
             activity.editorFragment.setContent(filePath, openFile.getContent());
+            if (activity.bottomPanelAdapter != null) {
+                activity.bottomPanelAdapter.getStructureFragment()
+                    .setSource(filePath, openFile.getContent());
+            }
+            activity.revealPendingLine(filePath);
             activity.runController.updateRunActionState(filePath, openFile.getContent());
         }
         // Re-assert prefs on every switch: guarantees font/theme survive

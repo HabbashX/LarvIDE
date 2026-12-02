@@ -611,6 +611,15 @@
             editor.revealPositionInCenterIfOutsideViewport(editor.getPosition());
         };
 
+        // Jump to a 1-based line from Structure / Search Everywhere.
+        window.revealLine = function(line) {
+            if (!editor || !line) return;
+            var position = { lineNumber: line, column: 1 };
+            editor.setPosition(position);
+            editor.revealLineInCenterIfOutsideViewport(line);
+            editor.focus();
+        };
+
         window.setContent = function(file, content) {
             flushPending();
             if (currentFile && currentFile !== file && editor) {

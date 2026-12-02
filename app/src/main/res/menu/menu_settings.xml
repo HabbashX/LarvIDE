@@ -10,6 +10,10 @@
         android:title="Languages &amp; Runtimes" />
 
     <item
+        android:id="@+id/menu_packages"
+        android:title="Packages..." />
+
+    <item
         android:id="@+id/menu_about"
         android:title="About" />
 

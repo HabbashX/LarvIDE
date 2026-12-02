@@ -17,4 +17,9 @@
         android:id="@+id/menu_expand_editor"
         android:title="Maximize Editor"
         android:checkable="true" />
+
+    <item
+        android:id="@+id/menu_fullscreen"
+        android:title="Full Screen"
+        android:checkable="true" />
 </menu>

@@ -247,6 +247,51 @@ public class ProjectIndexer {
         indexGeneration++;
     }
 
+    /** Result of a global symbol search. */
+    public static final class SymbolResult {
+        public final String name;
+        public final String fileName;
+        public final CompletionItem.Kind kind;
+
+        SymbolResult(String name, String fileName, CompletionItem.Kind kind) {
+            this.name = name;
+            this.fileName = fileName;
+            this.kind = kind;
+        }
+    }
+
+    /**
+     * Global symbol search for Search Everywhere. Bounded, case-insensitive,
+     * and reads only the already-built index — no disk or regex work.
+     */
+    public List<SymbolResult> searchSymbols(String query, int limit) {
+        List<SymbolResult> out = new ArrayList<>();
+        if (query == null || query.trim().isEmpty()) return out;
+        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+        for (Map.Entry<String, FileSymbols> entry : fileIndex.entrySet()) {
+            FileSymbols symbols = entry.getValue();
+            for (ClassSymbol cls : symbols.classes) {
+                if (cls.name.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                    out.add(new SymbolResult(cls.name, entry.getKey(), CompletionItem.Kind.CLASS));
+                    if (out.size() >= limit) return out;
+                }
+            }
+            for (MethodSymbol method : symbols.methods) {
+                if (method.name.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                    out.add(new SymbolResult(method.name, entry.getKey(), CompletionItem.Kind.METHOD));
+                    if (out.size() >= limit) return out;
+                }
+            }
+            for (FieldSymbol field : symbols.fields) {
+                if (field.name.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                    out.add(new SymbolResult(field.name, entry.getKey(), CompletionItem.Kind.FIELD));
+                    if (out.size() >= limit) return out;
+                }
+            }
+        }
+        return out;
+    }
+
     public void removeFile(String fileName) {
         fileIndex.remove(fileName);
         parseCache.remove(fileName);

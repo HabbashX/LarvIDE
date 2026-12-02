@@ -153,30 +153,35 @@ public final class TermuxPackageInstaller {
     }
 
     /** Parse the Debian Packages index into name -> metadata. */
-    static Map<String, Pkg> parseIndex(String text) {
+    public static Map<String, Pkg> parseIndex(String text) {
         Map<String, Pkg> result = new HashMap<>();
         for (String block : text.split("\\r?\\n\\r?\\n")) {
             String name = null, version = null, filename = null, depends = null;
+            String description = null;
+            long size = 0;
             for (String line : block.split("\\r?\\n")) {
                 if (line.startsWith("Package:")) name = value(line);
                 else if (line.startsWith("Version:")) version = value(line);
                 else if (line.startsWith("Filename:")) filename = value(line);
                 else if (line.startsWith("Depends:")) depends = value(line);
-                else if (line.startsWith("Pre-Depends:")) {
+                else if (line.startsWith("Description:")) description = value(line);
+                else if (line.startsWith("Size:")) {
+                    try { size = Long.parseLong(value(line)); } catch (NumberFormatException ignored) { }
+                } else if (line.startsWith("Pre-Depends:")) {
                     String pre = value(line);
                     depends = depends == null || depends.isEmpty()
                         ? pre : depends + ", " + pre;
                 }
             }
             if (name != null && !name.isEmpty() && filename != null && !filename.isEmpty()) {
-                result.put(name, new Pkg(name, version, filename, depends));
+                result.put(name, new Pkg(name, version, filename, depends, description, size));
             }
         }
         return result;
     }
 
     /** Names dpkg already considers installed. */
-    private Set<String> installedPackages() {
+    public Set<String> installedPackages() {
         Set<String> result = new HashSet<>();
         File status = new File(EmbeddedRuntime.prefixDir(appContext),
             "var/lib/dpkg/status");
@@ -231,18 +236,34 @@ public final class TermuxPackageInstaller {
     }
 
     /** Value object for one index entry; identity is the package name. */
-    static final class Pkg {
+    public static final class Pkg {
         final String name;
         final String version;
         final String filename;
         final String depends;
+        final String description;
+        final long size;
 
         Pkg(String name, String version, String filename, String depends) {
+            this(name, version, filename, depends, null, 0);
+        }
+
+        Pkg(String name, String version, String filename, String depends,
+            String description, long size) {
             this.name = name;
             this.version = version;
             this.filename = filename;
             this.depends = depends;
+            this.description = description;
+            this.size = size;
         }
+
+        public String getName() { return name; }
+        public String getVersion() { return version; }
+        public String getFilename() { return filename; }
+        public String getDepends() { return depends; }
+        public String getDescription() { return description == null ? "" : description; }
+        public long getSize() { return size; }
 
         @Override public boolean equals(Object other) {
             return other instanceof Pkg && name.equals(((Pkg) other).name);

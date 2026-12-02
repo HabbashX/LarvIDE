@@ -349,11 +349,11 @@ public class PrefixInstaller {
         }
     }
 
-    static String repoBase() { return REPO_BASE; }
+    public static String repoBase() { return REPO_BASE; }
 
-    static String packagesIndexUrl() { return PACKAGES_INDEX_URL; }
+    public static String packagesIndexUrl() { return PACKAGES_INDEX_URL; }
 
-    static String downloadString(String urlStr) throws Exception {
+    public static String downloadString(String urlStr) throws Exception {
         HttpURLConnection conn =
             (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setConnectTimeout(30_000);
