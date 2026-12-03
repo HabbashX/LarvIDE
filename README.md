@@ -1,12 +1,15 @@
-# LarvIDE — A Real IDE for Android, for Students Without a Laptop
+# Larv Code — A Real IDE for Android, for Students Without a Laptop
 
 A lightweight, **offline-first** Android IDE for students who have a phone but no laptop.
 Built for low-end devices and for **university students in Gaza**, where a laptop is a luxury
 and the network is unreliable.
 
-LarvIDE is a **real editor with a real compiler**, not a toy interpreter: a full Monaco-based
+Larv Code is a **real editor with a real compiler**, not a toy interpreter: a full Monaco-based
 code editor, a project file tree, Git-style session restore, and a genuine Linux terminal —
 all running a real Linux userland on the phone.
+
+Built and maintained by **Abd Allah Al Habbash (Habbash)**, a software engineer from Gaza and
+a graduate of the **University of Palestine**. See [Support](#support) for contact and donations.
 
 > **One rule defines the whole project:** *no language runtime is ever bundled in the APK.*
 > Every language runs on a **real Linux toolchain installed inside an embedded Linux prefix**
@@ -36,8 +39,27 @@ all running a real Linux userland on the phone.
 ## Highlights
 
 - **Real toolchains, nothing bundled** — Java compiles with `javac` and runs on a **real JRE**,
-  Python on `python3`, JavaScript on `node`, C/C++ on `clang++`. The APK contains **zero**
-  language engines and **zero** `.so` runtimes.
+  Python on `python3`, JavaScript on `node`, C/C++ on `clang++`, SQL through the real
+  `sqlite3` / `psql` clients. The APK contains **zero** language engines and **zero** `.so`
+  runtimes.
+- **One Packages catalog** — 21 languages (Java, Kotlin, C/C++, Python, Node/TypeScript,
+  Go, Rust, PHP, Ruby, Perl, Lua, Swift, Dart, Scala, Groovy, Elixir, Haskell, Zig, Nim,
+  SQL and more), four databases (SQLite, PostgreSQL, MariaDB, Redis) and every common build
+  tool (Gradle, Maven, CMake, Make, Cargo, Composer, npm, pip, uv…). Package names are
+  validated against the live repo, and anything unavailable is shown as such instead of
+  failing at install time.
+- **Build-tool-aware project creation** — creating a project picks the language and the
+  most-used build tool for it, shows whether that tool is already installed, and offers an
+  inline background install. The matching `build.gradle`, `pom.xml`, `CMakeLists.txt`,
+  `Makefile`, `package.json`, `Cargo.toml`, `go.mod` or `composer.json` is scaffolded.
+- **SQL that actually runs** — `.sql` files execute against a local SQLite file or a
+  PostgreSQL server from the Database action, with a real `sqlite3` / `psql` console.
+  PostgreSQL passwords are written to a project-local pgpass file, never placed on the
+  command line.
+- **LSP navigation** — Go to Definition, Find References, Quick Info, Go to Symbol and
+  Rename work through real language servers for Java, Python, C/C++, TypeScript, Go, Rust,
+  PHP, Ruby, Lua, Bash, JSON, HTML, CSS, YAML, SQL, Swift, CMake and Assembly. Servers are
+  opt-in, disabled by default, and a heavy-server warning protects 2 GB devices.
 - **Interactive programs** — stdin stays open, so `Scanner`, `input()` and `readline` work
   exactly as they do on a desktop.
 - **Entry-point awareness** — Run is only enabled for a file that is genuinely runnable:
@@ -56,7 +78,7 @@ all running a real Linux userland on the phone.
 
 This is the architectural decision that shapes everything else.
 
-Android apps cannot simply "run a compiler". LarvIDE instead provisions a **real Linux
+Android apps cannot simply "run a compiler". Larv Code instead provisions a **real Linux
 userland** inside app-private storage and executes everything through it:
 
 ```
@@ -72,13 +94,16 @@ pkg install openjdk-17 / python / nodejs / clang
 javac → java   |   python3   |   node   |   clang++
 ```
 
-- **First launch is gated** — a 3-step setup wizard asks what you work in, downloads the
-  Linux environment, then installs the matching toolchains. Until the runtime is present, no
+- **First launch is gated** — a short setup wizard downloads the Linux environment.
+  Languages and build tools are not chosen there: they live in **Packages**, which stays the
+  single place to install, remove and inspect them. Until the runtime is present, no
   language can run.
-- **Toolchains are installed, never shipped** — `openjdk-17`, `python`, `nodejs`, `clang`,
-  `rust`, `ruby`. The APK only contains the UI.
+- **Toolchains are installed, never shipped** — `openjdk-17`, `openjdk-21`, `kotlin`,
+  `python`, `nodejs`, `clang`, `golang`, `rust`, `php`, `ruby`, `perl`, `lua54`, `swift`,
+  `dart`, `scala`, `groovy`, `elixir`, `ghc`, `zig`, `nim`, `sqlite`, `postgresql` and the
+  build tools around them. The APK only contains the UI.
 - **Everything is one execution path** — there is no built-in fallback engine. If a toolchain
-  is missing, LarvIDE tells you and offers to install it.
+  is missing, Larv Code tells you and offers to install it.
 - **arm64 is required** for the prefix; other devices run in a limited mode without execution.
 - The workspace lives at `/sdcard/LarvIDE/projects` so projects are reachable from a file
   manager and survive app updates. Legacy internal projects are migrated once automatically.
@@ -88,8 +113,8 @@ javac → java   |   python3   |   node   |   clang++
 ## Feature Map
 
 ### Editor
-- **Monaco 0.45** in a WebView — Java, Python, JavaScript, HTML, CSS, JSON, XML, Markdown,
-  TypeScript and more, via Monarch tokenizers.
+- **Monaco 0.45** in a WebView — Java, Python, JavaScript, TypeScript, HTML, CSS, JSON,
+  XML, Markdown, SQL and more, via Monarch tokenizers.
 - **Member completion after `.`** — resolves `StringBuilder sb → append/reverse`,
   `System.out → println`, primitives via `int → Integer`, plus locals, params and fields.
 - **Stdlib + project symbol completion** (`ProjectIndexer` + `MemberCatalog`).
@@ -120,13 +145,17 @@ javac → java   |   python3   |   node   |   clang++
   `run{args,cmd,stdin}` / `repositories` for scripted builds. `run.args` are forwarded to
   C/C++ and script programs, and `run.stdin` pre-fills the program's input while stdin stays
   open for further typing.
+- **SQL** — `.sql` scripts run through `sqlite3` or `psql` using the connection saved per
+  project. Missing clients are reported with the exact Packages entry to install.
 - **HTML/CSS preview** in an in-app WebView, with the stylesheet applied live.
 
 ### Project System
 - **Project home screen** — list, open or create projects from one place.
 - **Project-wide search** — find text across every file in the workspace.
 - **Full-page project creator** — name, language scaffold (a working `Main.java`, `main.py`,
-  `index.js`, `index.html` or `main.cpp`), and a one-tap toolchain install in the same screen.
+  `index.js`, `main.cpp`, `main.sql`, …), and the most-used build tools for that language
+  with their installed state and a one-tap background install. A missing tool never blocks
+  creation: the sources are written now, the tool can be installed later.
 - **Auto-detected project languages** (`ProjectRecognizer`, bounded scan) for Java, Python,
   JavaScript, C/C++, HTML and CSS.
 - **File tree** — create, rename, delete, move and drag-and-drop, with stable IDs and
@@ -149,8 +178,9 @@ javac → java   |   python3   |   node   |   clang++
 - A slim status bar showing file, language and run eligibility.
 
 ### Quality
-- **45 JVM unit tests** (`testDebugUnitTest`) covering run eligibility, command building,
-  recognizer, indexer/completion, templates, session and setup config.
+- **112 JVM unit tests** (`testDebugUnitTest`) covering run eligibility, command building,
+  recognizer, indexer/completion, templates, session, setup config, the package catalog,
+  build-tool mapping and the SQLite/PostgreSQL command builder.
 - **Lint clean** — 0 errors.
 - **Encoding-aware files** — UTF-8/UTF-16 BOM detection with a lossless fallback, and CRLF
   preservation.
@@ -191,12 +221,14 @@ language — there is no in-app compiler, no dexer, and no path that skips the r
 |------|--------|
 | Java 17 (records, patterns, `var`) | ✅ via prefix `openjdk-17` (`javac` + JRE) |
 | Python 3 / Node.js / C / C++ | ✅ via prefix toolchains installed on demand |
-| Rust / Ruby | ✅ installable from the Languages panel |
+| Kotlin / Go / Rust / PHP / Ruby / Perl / Lua / Swift / Dart / Scala / Groovy / Elixir / Haskell / Zig / Nim | ✅ installable from Packages |
+| SQLite / PostgreSQL (run `.sql` + interactive console) | ✅ via real `sqlite3` / `psql` |
+| LSP navigation (definition, references, hover, symbols, rename) | ✅ opt-in per language in Settings |
 | Real stdin in every language (`Scanner`, `input()`, readline) | ✅ live Linux sessions |
 | Package-aware Java (`package a.b;`) | ✅ fully-qualified main class |
 | HTML/CSS preview | ✅ in-app WebView |
 | Session restore across process death | ✅ including unsaved buffers |
-| Live type-check / squiggles while typing | ⚠️ not wired yet — the Problems tab is present but currently cleared on each run |
+| Live type-check / squiggles while typing | ⚠️ available only when a language server is enabled manually |
 | Swing/AWT/JavaFX, enterprise stacks, debugger, multi-module Maven | ❌ intentional |
 | Bundled language runtimes | ❌ removed — the Linux prefix is the only runtime |
 | Non-arm64 devices | ⚠️ limited mode (editor works, execution does not) |
@@ -206,29 +238,32 @@ language — there is no in-app compiler, no dexer, and no path that skips the r
 ## Architecture
 
 ```
-LarvIDE (Android App, minSdk 24 / target 34)
+Larv Code (Android App, minSdk 24 / target 34)
 ├─ UI
 │  ├─ MainActivity ── RunDispatcher ── EmbeddedLinuxBackend ── prefix (proot)
 │  ├─ EditorFragment (Monaco WebView + JS bridge + symbol bar)
 │  ├─ BottomPanel: Output / Problems / Preview / Terminal
 │  ├─ SetupWizardActivity / ProjectCreatorActivity
-│  ├─ SessionManager (.larv/session.json) + SettingsDialog + LanguagesDialog
+│  ├─ SessionManager (.larv/session.json) + SettingsDialog
+│  ├─ PackageBrowserDialog (catalog + live availability + installs)
+│  ├─ Database dialog (SQLite / PostgreSQL connection per project)
 │  └─ FileTreeAdapter (stable IDs) + BottomPanelAdapter
 ├─ Services
-│  ├─ ProjectManager (shared workspace + migration)  ProjectRecognizer
+│  ├─ ProjectManager (shared workspace + migration + build scaffolds)  ProjectRecognizer
 │  ├─ RunEligibility (type + entry point)  RunDispatcher (command builder)
+│  ├─ PackageCatalog / BuildTool / DatabaseStore / SqlCommands
 │  ├─ ProjectIndexer → MemberCatalog + stdlib completion
 │  └─ EmbeddedRuntime / PrefixInstaller / EmbeddedLinuxBackend
 ├─ Editor (Monaco)
 │  ├─ 5 themes + font stacks + applyEditorSettings
 │  ├─ Completion provider (dot-context → memberOf) + CodeAction import
-│  └─ Diagnostic markers + positions{}
+│  └─ Diagnostic markers + positions{} + LSP navigation bridge
 ├─ Infrastructure
 │  ├─ concurrent: TaskScheduler / IOExecutor / CPUExecutor / CompilationExecutor
 │  ├─ io: FileIOManager / FileReader / FileWriter / AtomicFileWriter / SaveScheduler
 │  ├─ performance: MemoryConfig / CacheManager / MemoryAwareCache / PerformanceMonitor
-│  └─ analysis: CompletionManager (generation-based cancellation)
-└─ Tests (app/src/test/java, 65)
+│  └─ analysis: CompletionManager (generation-based cancellation) + LSP providers
+└─ Tests (app/src/test/java, 112)
 ```
 
 ### Key modules
@@ -318,7 +353,7 @@ two I/O threads at ~64 KB of buffers total.
 ```bash
 # Requires Android SDK + JDK 17 + Gradle 8.3+
 ./gradlew clean assembleDebug   # debug APK (~10 MB, no bundled runtimes)
-./gradlew testDebugUnitTest     # 45 unit tests
+./gradlew testDebugUnitTest     # 112 unit tests
 ./gradlew lintDebug             # Android Lint inspections
 ```
 
@@ -327,24 +362,26 @@ two I/O threads at ~64 KB of buffers total.
 ## Project Structure
 
 ```
-LarvIDE/
+Larv Code/
 ├── app/src/main/
 │   ├── java/com/larv/ide/
-│   │   ├── build/         LarvBuildParser
+│   │   ├── build/         LarvBuildParser, BuildTool
 │   │   ├── completion/    ProjectIndexer, MemberCatalog, CompletionItem
+│   │   ├── database/      DatabaseConnection, DatabaseStore, SqlCommands
 │   │   ├── model/         Project, FileNode, Diagnostic, OpenFile
-│   │   ├── project/       ProjectManager (+templateFor), ProjectRecognizer
+│   │   ├── packages/      PackageCatalog
+│   │   ├── project/       ProjectManager (+templateFor, build scaffolds), ProjectRecognizer
 │   │   ├── run/           RunDispatcher, RunEligibility, backend/{ExecutionBackend,ExecRequest} + embedded/
 │   │   ├── session/       SessionManager
 │   │   ├── setup/         SetupConfig
 │   │   ├── terminal/      EmbeddedLinuxSession, EmbeddedShellSession
 │   │   ├── ui/adapter/    FileTreeAdapter, BottomPanelAdapter, ErrorAdapter
 │   │   ├── ui/fragment/   EditorFragment, OutputFragment, ErrorsFragment, PreviewFragment, TerminalFragment
-│   │   ├── ui/dialog/     SettingsDialog, LanguagesDialog
+│   │   ├── ui/dialog/     SettingsDialog, PackageBrowserDialog
 │   │   └── ui/setup/      SetupWizardActivity, ProjectCreatorActivity
-│   ├── assets/            editor.html (Monaco + 5 themes), fonts/
+│   ├── assets/            editor.html (Monaco + 5 themes + LSP bridge), fonts/
 │   └── res/               themes.xml (6 accents), drawables, layouts
-└── app/src/test/          45 JVM unit tests
+└── app/src/test/          112 JVM unit tests
 ```
 
 ---
@@ -358,9 +395,25 @@ code.
 
 ---
 
+## Support
+
+Larv Code is free and stays free for students. If it helps you, a donation keeps development,
+real-device testing and new language support going. Every contribution — even small — helps
+another student code on the phone they already have.
+
+- **Author:** Abd Allah Al Habbash (Habbash)
+- **Email:** [habbashx1@gmail.com](mailto:habbashx1@gmail.com)
+- **Phone / WhatsApp:** [+972 56 716 2449](tel:+972567162449)
+- **GitHub:** [github.com/HabbashX](https://github.com/HabbashX)
+- **PayPal wallet:** `0567162449` (owner: Abd Allah Al Habbash)
+
+The same details are in the app under **Settings → About**.
+
+---
+
 ## License
 
-**LarvIDE Educational Source-Available Licence v1.0** — see [`LICENSE`](LICENSE).
+**Larv Code Educational Source-Available Licence v1.0** — see [`LICENSE`](LICENSE).
 
 - **Use & private study:** free for everyone, including Gaza students and universities — no
   permission needed.

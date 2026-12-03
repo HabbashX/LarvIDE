@@ -1,6 +1,6 @@
 # Larv Code — Implementation Plan
 
-Status: in progress
+Status: implemented — device smoke test pending
 Owner: Abd Allah Al Habbash (Habbash)
 
 ## Non-negotiables
@@ -17,16 +17,16 @@ Owner: Abd Allah Al Habbash (Habbash)
 Goal: there is no separate "Languages & Runtimes" / "Language toolchains" surface.
 Languages and toolchains live only inside **Packages** and **New Project**.
 
-- [ ] Remove `menu_languages` from `res/menu/menu_settings.xml`.
-- [ ] Remove the `menu_languages` branch from `MainMenuController`.
-- [ ] Delete `ui/dialog/LanguagesDialog.java`.
-- [ ] Delete `ui/dialog/LanguagePackagesDialog.java`.
-- [ ] Remove the "Language toolchains" button from `PackageBrowserDialog`.
-- [ ] Repoint stale text that says "Languages & Runtimes/Toolchains" to
+- [x] Remove `menu_languages` from `res/menu/menu_settings.xml`.
+- [x] Remove the `menu_languages` branch from `MainMenuController`.
+- [x] Delete `ui/dialog/LanguagesDialog.java`.
+- [x] Delete `ui/dialog/LanguagePackagesDialog.java`.
+- [x] Remove the "Language toolchains" button from `PackageBrowserDialog`.
+- [x] Repoint stale text that says "Languages & Runtimes/Toolchains" to
       "Settings → Linux Environment" or "Packages".
-- [ ] Simplify `SetupWizardActivity`: remove the language-picking and
+- [x] Simplify `SetupWizardActivity`: remove the language-picking and
       toolchain-install steps, keep the mandatory Linux runtime step.
-- [ ] Keep the **Language Servers** page in Settings (that is LSP, not the
+- [x] Keep the **Language Servers** page in Settings (that is LSP, not the
       removed language-toolchain section).
 
 Acceptance: no reachable screen titled "Languages & Runtimes" or
@@ -37,13 +37,13 @@ Acceptance: no reachable screen titled "Languages & Runtimes" or
 Goal: the Packages sheet is the single place to install languages, databases,
 and build tools.
 
-- [ ] Add `infrastructure/packages/PackageCatalog.java` (pure Java, unit-testable):
+- [x] Add `infrastructure/packages/PackageCatalog.java` (pure Java, unit-testable):
       - `Category`: LANGUAGES, DATABASES, BUILD_TOOLS, TOOLS.
       - `Entry`: id, display name, Termux packages, optional post-install
         command, verify binary, description, category.
       - Entries validated against the live Termux index at load time; missing
         ones are shown disabled with "not in repository".
-- [ ] Catalog coverage (verified against the live index):
+- [x] Catalog coverage (verified against the live index):
       - Languages: Java 17/21, Kotlin, C/C++, Python, Node/JS/TS, Go, Rust,
         PHP, Ruby, Perl, Lua 5.4, Swift, Dart, Scala, Groovy, Elixir, Haskell,
         Zig, Nim.
@@ -51,25 +51,25 @@ and build tools.
       - Build tools: Gradle, Maven, Ant, Bazel, CMake, Make, Ninja, npm, yarn,
         pnpm, Composer, uv, git.
       - Tools: curl, wget, openssh, jq, ripgrep, unzip, zip.
-- [ ] Rewrite `PackageBrowserDialog`: search box + category chips + installed
+- [x] Rewrite `PackageBrowserDialog`: search box + category chips + installed
       badge + install button. Installs enqueue through `PackageInstallManager`.
-- [ ] Show "Installing…" state while a package is in the Downloads queue.
+- [x] Show "Installing…" state while a package is in the Downloads queue.
 
 Acceptance: more languages + SQL/Postgres + build tools are installable from
 Packages; unavailable package names are never offered as installable.
 
 ## Phase 3 — SQL and PostgreSQL support
 
-- [ ] Add `SQL` language to `SetupConfig` with `main.sql` scaffold.
-- [ ] SQL project template and editor syntax support.
-- [ ] Add a `DatabaseConnection` model (engine, host, port, user, database,
+- [x] Add `SQL` language to `SetupConfig` with `main.sql` scaffold.
+- [x] SQL project template and editor syntax support.
+- [x] Add a `DatabaseConnection` model (engine, host, port, user, database,
       password) stored locally; password stored per-project, never logged.
-- [ ] Add a "Database" action in the menu:
+- [x] Add a "Database" action in the menu:
       - SQLite → open `sqlite3` on a selected `.db` file.
       - PostgreSQL → open `psql` with the saved connection in the terminal.
-- [ ] Running a `.sql` file opens the correct console (psql/sqlite3) and shows a
+- [x] Running a `.sql` file opens the correct console (psql/sqlite3) and shows a
       clear message if the client package is missing.
-- [ ] No in-app JDBC engine in this phase (keeps the APK small); the real
+- [x] No in-app JDBC engine in this phase (keeps the APK small); the real
       `psql`/`sqlite3` binaries do the work.
 
 Acceptance: `.sql` files can be created, edited, and executed through
@@ -77,9 +77,9 @@ Acceptance: `.sql` files can be created, edited, and executed through
 
 ## Phase 4 — New Project: language + build tool + installed state
 
-- [ ] Add `BuildTool` model: id, title, install packages, verify binary,
+- [x] Add `BuildTool` model: id, title, install packages, verify binary,
       generated files, per-language applicability.
-- [ ] Defaults:
+- [x] Defaults:
       - Java → Gradle / Maven / plain javac
       - Kotlin → Gradle
       - C/C++ → CMake / Make / plain clang
@@ -92,13 +92,13 @@ Acceptance: `.sql` files can be created, edited, and executed through
       - C# → dotnet
       - Dart → pub
       - SQL → psql / sqlite3
-- [ ] `ProjectCreatorActivity`: language list, build-tool list filtered by
+- [x] `ProjectCreatorActivity`: language list, build-tool list filtered by
       language, and a status line that says **Installed / Not installed** for
       the selected build tool with an inline Install button.
-- [ ] `ProjectManager.createProject(name, language, buildTool)` scaffolds the
+- [x] `ProjectManager.createProject(name, language, buildTool)` scaffolds the
       entry file **and** the build file (`build.gradle`, `pom.xml`,
       `CMakeLists.txt`, `package.json`, `Cargo.toml`, `pubspec.yaml`, ...).
-- [ ] Never block project creation on a missing build tool; warn and let the
+- [x] Never block project creation on a missing build tool; warn and let the
       user create the sources now, install later.
 
 Acceptance: creating a project for any language shows the build tool and its
@@ -106,7 +106,7 @@ installed state before creation, and writes the matching build file.
 
 ## Phase 5 — Author, purpose, and support
 
-- [ ] Rewrite the About pane:
+- [x] Rewrite the About pane:
       - Name: Abd Allah Al Habbash (Habbash)
       - Software engineer from Gaza, University of Palestine
       - Real purpose: a real, offline-first IDE for students who cannot afford
@@ -115,8 +115,8 @@ installed state before creation, and writes the matching build file.
       - Contact: +972 56 716 2449, habbashx1@gmail.com
       - PayPal wallet: 0567162449
       - "Support Larv Code" copy explaining donations fund development.
-- [ ] Fix "PalPay" → "PayPal" and make the wallet, email, and phone tappable.
-- [ ] Keep attribution and licence text accurate.
+- [x] Fix "PalPay" → "PayPal" and make the wallet, email, and phone tappable.
+- [x] Keep attribution and licence text accurate.
 
 Acceptance: About shows the real bio, purpose, contacts, and donation info.
 
@@ -125,10 +125,10 @@ Acceptance: About shows the real bio, purpose, contacts, and donation info.
 Goal: go-to-definition, find references, rename, hover, and document symbols
 work where a server is available; unavailable servers fail gracefully.
 
-- [ ] Replace the fixed 4-language LSP arrays with an `LspProvider` matrix:
+- [x] Replace the fixed 4-language LSP arrays with an `LspProvider` matrix:
       - id, language id(s), server command, install strategy
         (dpkg / npm / pip / go install / manual), verify binary, RAM class.
-- [ ] Providers:
+- [x] Providers:
       - Java: jdtls (manual, documented)
       - Python: pylsp (pip), Pyright (npm) alternative
       - C/C++: clangd (bundled with clang)
@@ -143,16 +143,16 @@ work where a server is available; unavailable servers fail gracefully.
       - JSON/HTML/CSS/YAML: vscode-langservers-extracted (npm)
       - SQL: sql-language-server (npm) when available
       - CMake: neocmakelsp (dpkg), ASM: asm-lsp (dpkg), JQ: jq-lsp (dpkg)
-- [ ] Implement client methods: `definition`, `references`, `rename`,
+- [x] Implement client methods: `definition`, `references`, `rename`,
       `hover`, `documentSymbol`, `prepareRename`.
-- [ ] Extend `EditorBridge` + `editor.html` to request and apply:
+- [x] Extend `EditorBridge` + `editor.html` to request and apply:
       - jump to definition / reference (open file + reveal line)
       - rename symbol with a dialog
       - hover popup
       - outline / go-to-symbol
-- [ ] Settings → Language Servers becomes a generated matrix with per-language
+- [x] Settings → Language Servers becomes a generated matrix with per-language
       enable + install state; still disabled by default.
-- [ ] Heavy servers (Java/Kotlin/C#) warn before enable; only one at a time on
+- [x] Heavy servers (Java/Kotlin/C#) warn before enable; only one at a time on
       low-RAM devices.
 
 Acceptance: navigation works end-to-end for Python, C/C++, and TypeScript
@@ -161,11 +161,12 @@ install path; every language has a defined, honest state.
 
 ## Phase 7 — Verify, document, commit, push
 
-- [ ] Unit tests for `PackageCatalog`, `BuildTool`, and `SetupConfig`.
-- [ ] `gradlew.bat --no-daemon :app:testDebugUnitTest :app:assembleDebug`.
-- [ ] Smoke-check on device when adb is available.
-- [ ] Commit per phase and push.
-- [ ] Update README/docs for the new name, packaging model, and support info.
+- [x] Unit tests for `PackageCatalog`, `BuildTool`, `SetupConfig`,
+      `DatabaseConnection` and `SqlCommands`.
+- [x] `gradlew.bat --no-daemon :app:testDebugUnitTest :app:assembleDebug`.
+- [ ] Smoke-check on device when adb is available (blocked: device offline).
+- [x] Commit per phase and push.
+- [x] Update README/docs for the new name, packaging model, and support info.
 
 ## Risks / decisions
 
