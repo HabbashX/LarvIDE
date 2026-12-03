@@ -36,6 +36,26 @@ public final class SetupConfig {
             "Text processing — runs with perl"),
         LUA("Lua", "lua",
             "Lightweight scripting — runs with lua"),
+        KOTLIN("Kotlin", "kotlin",
+            "JVM language — compiles with kotlinc (installs OpenJDK 21)"),
+        TYPESCRIPT("TypeScript", "nodejs",
+            "Typed JavaScript — runs with ts-node/node after npm install"),
+        SWIFT("Swift", "swift",
+            "Swift toolchain — large download; WiFi recommended"),
+        DART("Dart", "dart",
+            "Dart SDK — run with dart, test, publish"),
+        SCALA("Scala", "scala",
+            "JVM functional language — needs a JDK"),
+        GROOVY("Groovy", "groovy",
+            "JVM scripting language — runs with groovy"),
+        ELIXIR("Elixir", "elixir",
+            "Functional language on the Erlang VM"),
+        HASKELL("Haskell (GHC)", "ghc",
+            "Statically typed functional language — ghc + ghci"),
+        ZIG("Zig", "zig",
+            "Systems language — compile with zig"),
+        NIM("Nim", "nim",
+            "Compiled systems language — compile with nim"),
         SQL("SQL (SQLite / PostgreSQL)", "sqlite",
             "Database scripts — run against SQLite or PostgreSQL from the Database menu");
 
@@ -98,6 +118,16 @@ public final class SetupConfig {
             case RUST: return "main.rs";
             case PERL: return "main.pl";
             case LUA: return "main.lua";
+            case KOTLIN: return "main.kt";
+            case TYPESCRIPT: return "main.ts";
+            case SWIFT: return "main.swift";
+            case DART: return "main.dart";
+            case SCALA: return "Main.scala";
+            case GROOVY: return "main.groovy";
+            case ELIXIR: return "main.exs";
+            case HASKELL: return "Main.hs";
+            case ZIG: return "main.zig";
+            case NIM: return "main.nim";
             case SQL: return "main.sql";
             default: return null;
         }

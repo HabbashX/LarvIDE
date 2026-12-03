@@ -5,6 +5,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import com.larv.ide.infrastructure.build.BuildTool;
 import com.larv.ide.infrastructure.model.FileNode;
 import com.larv.ide.infrastructure.model.Project;
 
@@ -151,6 +152,16 @@ public class ProjectManager {
      */
     public void createProject(String name, String entryName,
                               OnProjectCreatedCallback callback) {
+        createProject(name, entryName, null, callback);
+    }
+
+    /**
+     * Create a project scaffolded for a language and build tool. The entry
+     * file is written first, then the build file ({@code build.gradle},
+     * {@code pom.xml}, {@code CMakeLists.txt}, ...) when the tool declares one.
+     */
+    public void createProject(String name, String entryName, BuildTool buildTool,
+                              OnProjectCreatedCallback callback) {
         executor.execute(() -> {
             File projectDir = new File(projectsRootDir, sanitizeFileName(name));
             if (projectDir.exists()) {
@@ -182,6 +193,17 @@ public class ProjectManager {
                         Log.e(TAG, "Failed to create " + entryName, e);
                     }
                 }
+                if (buildTool != null && buildTool.buildFileName != null) {
+                    File buildFile = new File(projectDir, buildTool.buildFileName);
+                    if (!buildFile.exists()) {
+                        try (FileOutputStream fos = new FileOutputStream(buildFile)) {
+                            fos.write(buildFileFor(buildTool, projectDir.getName(), entryName)
+                                .getBytes("UTF-8"));
+                        } catch (IOException e) {
+                            Log.e(TAG, "Failed to create " + buildTool.buildFileName, e);
+                        }
+                    }
+                }
 
                 // No larvbuild.json: Run auto-detects language + entry from the
                 // project (active tab wins). Users who need args/stdin can add
@@ -196,6 +218,114 @@ public class ProjectManager {
                 }
             }
         });
+    }
+
+    /** Content of the scaffold file owned by a build tool. */
+    static String buildFileFor(BuildTool tool, String projectName, String entryName) {
+        String safeName = sanitizeModuleName(projectName);
+        String entry = entryName == null || entryName.isEmpty() ? "main" : entryName;
+        switch (tool.kind) {
+            case GRADLE:
+                return "plugins {\n    id 'application'\n}\n\n"
+                    + "repositories {\n    mavenCentral()\n}\n\n"
+                    + "application {\n    mainClass = 'Main'\n}\n";
+            case MAVEN:
+                return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    + "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"\n"
+                    + "         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n"
+                    + "         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 "
+                    + "http://maven.apache.org/xsd/maven-4.0.0.xsd\">\n"
+                    + "    <modelVersion>4.0.0</modelVersion>\n"
+                    + "    <groupId>com.larv</groupId>\n"
+                    + "    <artifactId>" + safeName + "</artifactId>\n"
+                    + "    <version>1.0</version>\n"
+                    + "    <properties>\n"
+                    + "        <maven.compiler.release>17</maven.compiler.release>\n"
+                    + "    </properties>\n"
+                    + "</project>\n";
+            case CMAKE:
+                return "cmake_minimum_required(VERSION 3.10)\n"
+                    + "project(" + safeName + " CXX)\n\n"
+                    + "set(CMAKE_CXX_STANDARD 17)\n"
+                    + "add_executable(" + safeName + " " + entry + ")\n";
+            case MAKE:
+                return "CXX ?= clang++\nCXXFLAGS ?= -std=c++17 -O2 -Wall\n\n"
+                    + "all: " + safeName + "\n\n"
+                    + safeName + ": " + entry + "\n\t$(CXX) $(CXXFLAGS) "
+                    + entry + " -o " + safeName + "\n\n"
+                    + "clean:\n\trm -f " + safeName + "\n";
+            case PACKAGE_JSON:
+                return "{\n"
+                    + "  \"name\": \"" + safeName + "\",\n"
+                    + "  \"version\": \"1.0.0\",\n"
+                    + "  \"private\": true,\n"
+                    + "  \"scripts\": {\n"
+                    + "    \"start\": \"node " + entry + "\"\n"
+                    + "  }\n"
+                    + "}\n";
+            case CARGO:
+                return "[package]\n"
+                    + "name = \"" + safeName + "\"\n"
+                    + "version = \"0.1.0\"\n"
+                    + "edition = \"2021\"\n\n"
+                    + "[[bin]]\n"
+                    + "name = \"" + safeName + "\"\n"
+                    + "path = \"" + entry + "\"\n";
+            case GO_MOD:
+                return "module " + safeName + "\n\ngo 1.22\n";
+            case COMPOSER:
+                return "{\n"
+                    + "  \"name\": \"larv/" + safeName + "\",\n"
+                    + "  \"description\": \"\",\n"
+                    + "  \"require\": {}\n"
+                    + "}\n";
+            case UV:
+                return "[project]\n"
+                    + "name = \"" + safeName + "\"\n"
+                    + "version = \"0.1.0\"\n"
+                    + "requires-python = \">=3.10\"\n"
+                    + "dependencies = []\n";
+            case PUBSPEC:
+                return "name: " + safeName + "\n"
+                    + "description: A Dart project created with Larv Code.\n"
+                    + "publish_to: 'none'\n"
+                    + "version: 1.0.0\n\n"
+                    + "environment:\n"
+                    + "  sdk: '>=3.0.0 <4.0.0'\n";
+            case SWIFT_PACKAGE:
+                return "// swift-tools-version:5.9\n"
+                    + "import PackageDescription\n\n"
+                    + "let package = Package(\n"
+                    + "    name: \"" + safeName + "\",\n"
+                    + "    targets: [\n"
+                    + "        .executableTarget(name: \"" + safeName + "\")\n"
+                    + "    ]\n"
+                    + ")\n";
+            case ZIG:
+                return "const std = @import(\"std\");\n\n"
+                    + "pub fn build(b: *std.Build) void {\n"
+                    + "    const target = b.standardTargetOptions(.{});\n"
+                    + "    const optimize = b.standardOptimizeOption(.{});\n"
+                    + "    const exe = b.addExecutable(.{\n"
+                    + "        .name = \"" + safeName + "\",\n"
+                    + "        .root_source_file = b.path(\"" + entry + "\"),\n"
+                    + "        .target = target,\n"
+                    + "        .optimize = optimize,\n"
+                    + "    });\n"
+                    + "    b.installArtifact(exe);\n"
+                    + "}\n";
+            default:
+                return "";
+        }
+    }
+
+    private static String sanitizeModuleName(String name) {
+        if (name == null || name.trim().isEmpty()) return "app";
+        String cleaned = name.trim().replaceAll("[^a-zA-Z0-9_.-]", "_");
+        if (!cleaned.isEmpty() && Character.isDigit(cleaned.charAt(0))) {
+            cleaned = "app_" + cleaned;
+        }
+        return cleaned.isEmpty() ? "app" : cleaned;
     }
 
     public void openProject(Project project) {
@@ -297,6 +427,41 @@ public class ProjectManager {
         }
         if (lower.endsWith(".ts")) {
             return "function main(): void {\n    console.log(\"Hello from Larv Code!\");\n}\n\nmain();\n";
+        }
+        if (lower.endsWith(".php")) {
+            return "<?php\necho \"Hello from Larv Code!\\n\";\n";
+        }
+        if (lower.endsWith(".pl")) {
+            return "use strict;\nuse warnings;\n\nprint \"Hello from Larv Code!\\n\";\n";
+        }
+        if (lower.endsWith(".lua")) {
+            return "print(\"Hello from Larv Code!\")\n";
+        }
+        if (lower.endsWith(".swift")) {
+            return "print(\"Hello from Larv Code!\")\n";
+        }
+        if (lower.endsWith(".dart")) {
+            return "void main() {\n    print('Hello from Larv Code!');\n}\n";
+        }
+        if (lower.endsWith(".scala")) {
+            return "object Main extends App {\n    println(\"Hello from Larv Code!\")\n}\n";
+        }
+        if (lower.endsWith(".groovy")) {
+            return "println 'Hello from Larv Code!'\n";
+        }
+        if (lower.endsWith(".exs") || lower.endsWith(".ex")) {
+            return "IO.puts(\"Hello from Larv Code!\")\n";
+        }
+        if (lower.endsWith(".hs")) {
+            return "main :: IO ()\nmain = putStrLn \"Hello from Larv Code!\"\n";
+        }
+        if (lower.endsWith(".zig")) {
+            return "const std = @import(\"std\");\n\n"
+                + "pub fn main() !void {\n"
+                + "    std.debug.print(\"Hello from Larv Code!\\n\", .{});\n}\n";
+        }
+        if (lower.endsWith(".nim")) {
+            return "echo \"Hello from Larv Code!\"\n";
         }
         if (lower.endsWith(".md")) {
             return "# " + base + "\n\n";

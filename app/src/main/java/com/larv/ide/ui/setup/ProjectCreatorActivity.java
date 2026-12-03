@@ -19,18 +19,19 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 import com.larv.ide.R;
-import com.larv.ide.infrastructure.project.ProjectManager;
+import com.larv.ide.infrastructure.build.BuildTool;
+import com.larv.ide.infrastructure.install.PackageInstallManager;
 import com.larv.ide.infrastructure.model.Project;
+import com.larv.ide.infrastructure.project.ProjectManager;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime;
 import com.larv.ide.infrastructure.setup.SetupConfig;
 
-import java.util.Arrays;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.List;
 
 /**
- * Full-page project creator: name + language (scaffold) + toolchain install.
+ * Full-page project creator: name, language, and the build tool for that
+ * language with its installed state and an inline install action.
  * "Empty" builds a bare folder with no entry file and no toolchain.
  * Returns {@code project_path} + {@code entry_name} to the caller.
  */
@@ -43,15 +44,19 @@ public class ProjectCreatorActivity extends AppCompatActivity {
 
     private EditText nameInput;
     private RadioGroup languageGroup;
-    private TextView toolchainStatus;
-    private Button toolchainAction;
+    private RadioGroup buildToolGroup;
+    private TextView buildStatus;
+    private Button buildAction;
     private Button createBtn;
     private TextView logView;
 
     private ProjectManager projectManager;
     private EmbeddedLinuxBackend backend;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private SharedPreferences prefs;
+
+    private BuildTool selectedTool;
+    private final PackageInstallManager.Listener downloadsListener =
+        this::refreshBuildStatus;
 
     /** Parallel to the radio order: null = Empty, then SetupConfig order. */
     private SetupConfig.Language languageAt(int index) {
@@ -68,6 +73,7 @@ public class ProjectCreatorActivity extends AppCompatActivity {
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         projectManager = new ProjectManager(getApplicationContext());
         backend = new EmbeddedLinuxBackend(getApplicationContext());
+        PackageInstallManager.get(getApplicationContext()).setBackend(backend);
 
         ScrollView scroller = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
@@ -102,19 +108,23 @@ public class ProjectCreatorActivity extends AppCompatActivity {
         addLanguageRow("Empty project", "Bare folder — no entry file, no toolchain needed.", true);
         for (SetupConfig.Language lang : SetupConfig.Language.values()) {
             addLanguageRow(lang.title + "  (" + SetupConfig.entryFileName(lang) + ")",
-                lang.blurb + "  ·  toolchain: " + lang.pkg, false);
+                lang.blurb, false);
         }
-        languageGroup.setOnCheckedChangeListener((g, id) -> refreshToolchainRow());
+        languageGroup.setOnCheckedChangeListener((g, id) -> rebuildBuildTools());
 
         root.addView(sectionLabel("Build tool"));
-        toolchainStatus = new TextView(this);
-        toolchainStatus.setTextSize(13);
-        toolchainStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
-        root.addView(toolchainStatus);
+        buildToolGroup = new RadioGroup(this);
+        buildToolGroup.setOrientation(RadioGroup.VERTICAL);
+        root.addView(buildToolGroup);
 
-        toolchainAction = new Button(this, null, 0);
-        toolchainAction.setTextSize(13);
-        root.addView(toolchainAction);
+        buildStatus = new TextView(this);
+        buildStatus.setTextSize(13);
+        buildStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+        root.addView(buildStatus);
+
+        buildAction = new Button(this, null, 0);
+        buildAction.setTextSize(13);
+        root.addView(buildAction);
 
         logView = new TextView(this);
         logView.setTextSize(12);
@@ -142,13 +152,19 @@ public class ProjectCreatorActivity extends AppCompatActivity {
         createBtn.setOnClickListener(v -> createProject());
         buttons.addView(createBtn);
 
-        refreshToolchainRow();
+        rebuildBuildTools();
     }
 
     @Override
-    protected void onDestroy() {
-        executor.shutdownNow();
-        super.onDestroy();
+    protected void onStart() {
+        super.onStart();
+        PackageInstallManager.get(getApplicationContext()).addListener(downloadsListener);
+    }
+
+    @Override
+    protected void onStop() {
+        PackageInstallManager.get(getApplicationContext()).removeListener(downloadsListener);
+        super.onStop();
     }
 
     private void addLanguageRow(String title, String blurb, boolean checked) {
@@ -169,78 +185,102 @@ public class ProjectCreatorActivity extends AppCompatActivity {
         return languageAt(index);
     }
 
-    private void refreshToolchainRow() {
+    /** Rebuild the tool list for the selected language, marking installed state. */
+    private void rebuildBuildTools() {
+        buildToolGroup.removeAllViews();
+        selectedTool = null;
         SetupConfig.Language lang = selectedLanguage();
-        boolean runtimeReady = EmbeddedRuntime.isEmbeddedReady(this);
         if (lang == null) {
-            toolchainStatus.setText("No toolchain needed for an empty project.");
-            toolchainAction.setVisibility(View.GONE);
+            buildStatus.setText("No build tool needed for an empty project.");
+            buildStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+            buildAction.setVisibility(View.GONE);
             createBtn.setEnabled(true);
             return;
         }
-        boolean installed = prefs.getBoolean(SetupConfig.toolchainFlag(lang.pkg), false);
-        if (!runtimeReady) {
-            toolchainStatus.setText(lang.pkg + ": needs the Linux runtime first "
-                + "(Settings → Linux Environment).");
-            toolchainStatus.setTextColor(ContextCompat.getColor(this, R.color.warning));
-            toolchainAction.setVisibility(View.GONE);
-            boolean cppBlocked = lang == SetupConfig.Language.CPP
-                && !ProjectManager.isCppEnabled();
-            createBtn.setEnabled(!cppBlocked);
-            if (cppBlocked) {
-                toolchainStatus.setText(lang.pkg + ": C/C++ needs the Linux runtime — "
-                    + "download it from Settings → Linux Environment first.");
-            }
+
+        List<BuildTool> tools = BuildTool.forLanguage(lang);
+        for (int i = 0; i < tools.size(); i++) {
+            BuildTool tool = tools.get(i);
+            RadioButton rb = new RadioButton(this);
+            boolean installed = tool.isInstalled(prefs);
+            rb.setText(tool.title + (installed ? "  ·  installed ✓" : "  ·  not installed"));
+            rb.setTextSize(14);
+            rb.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
+            rb.setChecked(i == 0);
+            rb.setTag(tool);
+            rb.setPadding(0, dp(4), 0, dp(4));
+            buildToolGroup.addView(rb);
+        }
+        buildToolGroup.setOnCheckedChangeListener((g, id) -> {
+            View checked = buildToolGroup.findViewById(id);
+            selectedTool = checked != null ? (BuildTool) checked.getTag() : null;
+            refreshBuildStatus();
+        });
+        selectedTool = tools.isEmpty() ? null : tools.get(0);
+        refreshBuildStatus();
+    }
+
+    private void refreshBuildStatus() {
+        SetupConfig.Language lang = selectedLanguage();
+        if (lang == null || selectedTool == null) {
+            buildStatus.setText("No build tool needed for an empty project.");
+            buildStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+            buildAction.setVisibility(View.GONE);
+            createBtn.setEnabled(true);
             return;
         }
-        if (installed) {
-            toolchainStatus.setText(lang.pkg + ": installed ✓");
-            toolchainStatus.setTextColor(ContextCompat.getColor(this, R.color.success));
-            toolchainAction.setVisibility(View.GONE);
+        boolean runtimeReady = EmbeddedRuntime.isEmbeddedReady(this);
+        boolean installing = isInstalling(selectedTool);
+        boolean installed = selectedTool.isInstalled(prefs);
+
+        if (!runtimeReady) {
+            buildStatus.setText(selectedTool.title + ": needs the Linux runtime first "
+                + "(Settings → Linux Environment). You can still create the project now.");
+            buildStatus.setTextColor(ContextCompat.getColor(this, R.color.warning));
+            buildAction.setVisibility(View.GONE);
+        } else if (installing) {
+            buildStatus.setText(selectedTool.title + ": installing in the background — see Downloads.");
+            buildStatus.setTextColor(ContextCompat.getColor(this, R.color.warning));
+            buildAction.setVisibility(View.GONE);
+        } else if (installed) {
+            buildStatus.setText(selectedTool.title + ": installed ✓"
+                + (selectedTool.buildFileName != null
+                    ? "  ·  will scaffold " + selectedTool.buildFileName : ""));
+            buildStatus.setTextColor(ContextCompat.getColor(this, R.color.success));
+            buildAction.setVisibility(View.GONE);
         } else {
-            toolchainStatus.setText(lang.pkg + ": not installed yet.");
-            toolchainStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
-            toolchainAction.setVisibility(View.VISIBLE);
-            toolchainAction.setText("Install " + lang.pkg);
-            toolchainAction.setOnClickListener(v -> installToolchain(lang));
+            buildStatus.setText(selectedTool.title + ": not installed. "
+                + "You can create the sources now and install it later.");
+            buildStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+            buildAction.setVisibility(View.VISIBLE);
+            buildAction.setEnabled(true);
+            buildAction.setText(selectedTool.installLabel());
+            buildAction.setOnClickListener(v -> installTool(selectedTool));
         }
         createBtn.setEnabled(true);
     }
 
-    private void installToolchain(SetupConfig.Language lang) {
-        toolchainAction.setEnabled(false);
-        createBtn.setEnabled(false);
-        logView.setVisibility(View.VISIBLE);
-        logView.setText("$ install " + lang.pkg + " (direct .deb download)\n");
-        toolchainStatus.setText("Installing " + lang.pkg + "…");
-        executor.execute(() -> {
-            try {
-                int exit = new com.larv.ide.infrastructure.run.backend.embedded.TermuxPackageInstaller(
-                    this, backend)
-                    .install(Arrays.asList(lang.pkg), this::appendLog);
-                final boolean ok = exit == 0;
-                if (ok) {
-                    prefs.edit().putBoolean(
-                        SetupConfig.toolchainFlag(lang.pkg), true).apply();
-                }
-                runOnUiThread(() -> {
-                    appendLog(ok ? "✓ " + lang.pkg + " installed\n"
-                        : "✗ install failed (exit " + exit + ")\n");
-                    toolchainAction.setEnabled(true);
-                    refreshToolchainRow();
-                });
-            } catch (Exception ex) {
-                runOnUiThread(() -> {
-                    appendLog("✗ " + ex.getMessage() + "\n");
-                    toolchainAction.setEnabled(true);
-                    refreshToolchainRow();
-                });
-            }
-        });
+    private boolean isInstalling(BuildTool tool) {
+        for (PackageInstallManager.Job job : PackageInstallManager.get(this).jobs()) {
+            if (job.isRunning() && job.getTitle().equals(tool.title)) return true;
+        }
+        return false;
     }
 
-    private void appendLog(String text) {
-        runOnUiThread(() -> logView.append(text));
+    private void installTool(BuildTool tool) {
+        if (!EmbeddedRuntime.isEmbeddedReady(this)) {
+            Toast.makeText(this, "Download the Linux runtime first",
+                Toast.LENGTH_SHORT).show();
+            return;
+        }
+        buildAction.setEnabled(false);
+        logView.setVisibility(View.VISIBLE);
+        logView.append("$ " + tool.installLabel() + "\n");
+        PackageInstallManager.get(this).enqueue(tool.title, tool.packages,
+            tool.command, tool.flagKey, tool.verifyBinary);
+        Toast.makeText(this, "Installing " + tool.title + " in the background",
+            Toast.LENGTH_SHORT).show();
+        refreshBuildStatus();
     }
 
     private void createProject() {
@@ -251,8 +291,9 @@ public class ProjectCreatorActivity extends AppCompatActivity {
         }
         SetupConfig.Language lang = selectedLanguage();
         String entry = lang == null ? null : SetupConfig.entryFileName(lang);
+        BuildTool tool = lang == null ? null : selectedTool;
         createBtn.setEnabled(false);
-        projectManager.createProject(name, entry,
+        projectManager.createProject(name, entry, tool,
             new ProjectManager.OnProjectCreatedCallback() {
                 @Override
                 public void onCreated(Project project) {
