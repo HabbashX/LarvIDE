@@ -257,14 +257,14 @@ public class ProjectManager {
         String lower = fileName.toLowerCase();
         String base = fileName.contains(".") ? fileName.substring(0, fileName.lastIndexOf('.')) : fileName;
         if (lower.endsWith(".py")) {
-            return "def main():\n    print(\"Hello from LarvIDE!\")\n\n\nif __name__ == \"__main__\":\n    main()\n";
+            return "def main():\n    print(\"Hello from Larv Code!\")\n\n\nif __name__ == \"__main__\":\n    main()\n";
         }
         if (lower.endsWith(".js")) {
-            return "function main() {\n    console.log(\"Hello from LarvIDE!\");\n}\n\nmain();\n";
+            return "function main() {\n    console.log(\"Hello from Larv Code!\");\n}\n\nmain();\n";
         }
         if (lower.endsWith(".html") || lower.endsWith(".htm")) {
             return "<!DOCTYPE html>\n<html>\n<head>\n    <meta charset=\"utf-8\">\n"
-                + "    <title>" + base + "</title>\n</head>\n<body>\n    <h1>Hello from LarvIDE!</h1>\n"
+                + "    <title>" + base + "</title>\n</head>\n<body>\n    <h1>Hello from Larv Code!</h1>\n"
                 + "    <p>Edit this page and hit Run.</p>\n</body>\n</html>\n";
         }
         if (lower.endsWith(".css")) {
@@ -275,28 +275,28 @@ public class ProjectManager {
         }
         if (lower.endsWith(".java")) {
             return "public class " + base + " {\n    public static void main(String[] args) {\n"
-                + "        System.out.println(\"Hello from LarvIDE!\");\n    }\n}\n";
+                + "        System.out.println(\"Hello from Larv Code!\");\n    }\n}\n";
         }
         if (lower.endsWith(".c") || lower.endsWith(".cpp") || lower.endsWith(".cc")) {
-            return "#include <iostream>\n\nint main() {\n    std::cout << \"Hello from LarvIDE!\" << std::endl;\n    return 0;\n}\n";
+            return "#include <iostream>\n\nint main() {\n    std::cout << \"Hello from Larv Code!\" << std::endl;\n    return 0;\n}\n";
         }
         if (lower.endsWith(".h") || lower.endsWith(".hpp")) {
             return "#pragma once\n";
         }
         if (lower.endsWith(".kt")) {
-            return "fun main() {\n    println(\"Hello from LarvIDE!\")\n}\n";
+            return "fun main() {\n    println(\"Hello from Larv Code!\")\n}\n";
         }
         if (lower.endsWith(".rs")) {
-            return "fn main() {\n    println!(\"Hello from LarvIDE!\");\n}\n";
+            return "fn main() {\n    println!(\"Hello from Larv Code!\");\n}\n";
         }
         if (lower.endsWith(".go")) {
-            return "package main\n\nimport \"fmt\"\n\nfunc main() {\n    fmt.Println(\"Hello from LarvIDE!\")\n}\n";
+            return "package main\n\nimport \"fmt\"\n\nfunc main() {\n    fmt.Println(\"Hello from Larv Code!\")\n}\n";
         }
         if (lower.endsWith(".rb")) {
-            return "puts \"Hello from LarvIDE!\"\n";
+            return "puts \"Hello from Larv Code!\"\n";
         }
         if (lower.endsWith(".ts")) {
-            return "function main(): void {\n    console.log(\"Hello from LarvIDE!\");\n}\n\nmain();\n";
+            return "function main(): void {\n    console.log(\"Hello from Larv Code!\");\n}\n\nmain();\n";
         }
         if (lower.endsWith(".md")) {
             return "# " + base + "\n\n";

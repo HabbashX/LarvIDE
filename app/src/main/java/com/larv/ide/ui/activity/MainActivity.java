@@ -223,7 +223,7 @@ public class MainActivity extends AppCompatActivity
     private boolean runtimeGateSkipped = false;
 
     /**
-     * The Linux runtime is MANDATORY: LarvIDE has no built-in compilers, so
+     * The Linux runtime is MANDATORY: Larv Code has no built-in compilers, so
      * nothing can execute without it. Every launch with a missing runtime
      * blocks on this gate - Download, or Exit. The only exception is non-arm64
      * devices, where the runtime can never install (limited mode instead).
@@ -265,7 +265,7 @@ public class MainActivity extends AppCompatActivity
             ? "Finishing the Linux Environment setup (a few MB, one-time).\n\n"
                 + "This repairs the proot binary and its libraries so commands and "
                 + "toolchain installs stop failing with \"Permission denied\"."
-            : "LarvIDE cannot run any code without the Linux Environment "
+            : "Larv Code cannot run any code without the Linux Environment "
                 + "(~100-150 MB, one-time download, WiFi recommended).\n\n"
                 + "Download it now to unlock Java, C/C++, Python and Node.js.");
         msg.setTextSize(14);

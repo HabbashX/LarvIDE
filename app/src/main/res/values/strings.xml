@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Larv IDE</string>
+    <string name="app_name">Larv Code</string>
     <string name="new_project">New Project</string>
     <string name="open_project">Open Project</string>
     <string name="run_code">Run</string>
@@ -27,9 +27,9 @@
     <string name="compile_failed">Compilation failed</string>
     <string name="runtime_error">Runtime error</string>
     <string name="permission_storage_title">Storage Permission</string>
-    <string name="permission_storage_message">Larv IDE needs access to your projects folder to read and write Java files.</string>
+    <string name="permission_storage_message">Larv Code needs access to your projects folder to read and write Java files.</string>
     <string name="select_project_folder">Select Projects Folder</string>
-    <string name="java_file_template">public class %s {\n    public static void main(String[] args) {\n        System.out.println("Hello from Larv IDE!");\n    }\n}</string>
+    <string name="java_file_template">public class %s {\n    public static void main(String[] args) {\n        System.out.println("Hello from Larv Code!");\n    }\n}</string>
     <string name="collapse_all">Collapse All</string>
     <string name="refresh">Refresh</string>
     <string name="project">Project</string>

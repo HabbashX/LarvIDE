@@ -47,7 +47,7 @@ android {
 
     applicationVariants.all { variant ->
         variant.outputs.all { output ->
-            outputFileName = "LarvIDE-v${variant.versionName}.apk"
+            outputFileName = "LarvCode-v${variant.versionName}.apk"
         }
     }
 

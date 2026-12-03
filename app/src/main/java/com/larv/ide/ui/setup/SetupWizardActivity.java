@@ -77,7 +77,7 @@ public class SetupWizardActivity extends AppCompatActivity {
         root.setBackgroundColor(ContextCompat.getColor(this, R.color.background));
 
         TextView brand = new TextView(this);
-        brand.setText("LarvIDE setup");
+        brand.setText("Larv Code setup");
         brand.setTextSize(22);
         brand.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
         brand.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -137,7 +137,7 @@ public class SetupWizardActivity extends AppCompatActivity {
 
     private void buildLanguageStep() {
         TextView hint = new TextView(this);
-        hint.setText("LarvIDE installs only what you need. You can change this later in Settings.\n"
+        hint.setText("Larv Code installs only what you need. You can change this later in Settings.\n"
             + "Any other Termux package can be added from the Terminal with: pkg install <name>");
         hint.setTextSize(13);
         hint.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
@@ -236,7 +236,7 @@ public class SetupWizardActivity extends AppCompatActivity {
                 info.setTextColor(ContextCompat.getColor(this, R.color.error));
                 action.setEnabled(false);
             } else {
-                info.setText("Runs Java, C/C++, Python and Node inside LarvIDE — no other app needed.");
+                info.setText("Runs Java, C/C++, Python and Node inside Larv Code — no other app needed.");
                 action.setEnabled(true);
             }
         };

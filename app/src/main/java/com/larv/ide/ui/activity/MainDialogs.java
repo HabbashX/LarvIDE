@@ -33,7 +33,7 @@ final class MainDialogs {
         scroller.addView(root);
 
         android.widget.TextView t = new android.widget.TextView(activity);
-        t.setText("LarvIDE Help\n\n"
+        t.setText("Larv Code Help\n\n"
             + "1. Create a project from Build - (project creator) or the welcome screen.\n"
             + "2. Open a file and edit it in Monaco.\n"
             + "3. Run only works for runnable files with a real entry point:\n"
@@ -100,7 +100,7 @@ final class MainDialogs {
         new AlertDialog.Builder(activity)
             .setTitle("Linux runtime required")
             .setMessage("C/C++ and real-world toolchains (clang, javac, python, node) run "
-                + "inside LarvIDE - no external app needed.\n\n"
+                + "inside Larv Code - no external app needed.\n\n"
                 + "Download the Linux bootstrap (~100-150 MB, arm64, WiFi recommended) "
                 + "to unlock C/C++ templates and Run?")
             .setPositiveButton("Download", (d, w) -> {
@@ -150,14 +150,14 @@ final class MainDialogs {
         scroller.addView(root);
 
         android.widget.TextView title = new android.widget.TextView(activity);
-        title.setText("LarvIDE");
+        title.setText("Larv Code");
         title.setTextSize(22);
         title.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         root.addView(title);
 
         android.widget.TextView subtitle = new android.widget.TextView(activity);
-        subtitle.setText("Real-World Java IDE for Android  -  v" + version);
+        subtitle.setText("Real-World Code IDE for Android  -  v" + version);
         subtitle.setTextSize(12);
         subtitle.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
         subtitle.setPadding(0, dp(activity, 2), 0, dp(activity, 12));
@@ -166,9 +166,9 @@ final class MainDialogs {
         root.addView(createAboutDivider(activity));
         root.addView(createAboutSectionTitle(activity, "Purpose"));
         root.addView(createAboutBody(activity,
-            "LarvIDE was built for university students in Gaza who cannot afford laptops. "
+            "Larv Code was built for university students in Gaza who cannot afford laptops. "
             + "Many students need to pass Java, data-structures and algorithms assignments on a phone alone. "
-            + "LarvIDE gives them a complete, offline-first IDE - editor, compiler, runner and terminal - right on Android."));
+            + "Larv Code gives them a complete, offline-first IDE - editor, compiler, runner and terminal - right on Android."));
 
         root.addView(createAboutSectionTitle(activity, "Developer"));
         root.addView(createAboutBody(activity, "Project Developed By Abd Allah Al Habbash"));
