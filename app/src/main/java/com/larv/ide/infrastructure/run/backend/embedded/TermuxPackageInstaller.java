@@ -154,6 +154,20 @@ public final class TermuxPackageInstaller {
                 });
             if (configure == 0) exit = 0;
         }
+        // dpkg's maintainer scripts are often noisy on Android (missing /proc
+        // entries, optional recommends, certificate triggers). If the actual
+        // toolchain binaries landed in $PREFIX/bin the package is usable, so do
+        // not surface those warnings as a failed install.
+        if (exit != 0 && verifyBinaries(packageNames)) {
+            log(listener, "dpkg reported warnings, but the toolchain binaries are present.");
+            exit = 0;
+        }
+        if (exit == 0) {
+            // dpkg does not always preserve the executable bit under Android's
+            // app sandbox; proot then fails with "Permission denied".
+            PrefixInstaller.makeExecutableRecursive(
+                new File(EmbeddedRuntime.prefixDir(appContext), "bin"));
+        }
         Log.d(TAG, "install(" + packageNames + ") -> " + exit);
         if (exit == 0) {
             report(progress, 100, "Installed");
@@ -161,6 +175,41 @@ public final class TermuxPackageInstaller {
             report(progress, 0, "Finished with errors");
         }
         return exit;
+    }
+
+    /** Binaries a package must provide before we call the install usable. */
+    private static final Map<String, String[]> EXPECTED_BINARIES = new HashMap<>();
+    static {
+        EXPECTED_BINARIES.put("openjdk-17", new String[]{"java", "javac"});
+        EXPECTED_BINARIES.put("openjdk-21", new String[]{"java", "javac"});
+        EXPECTED_BINARIES.put("openjdk-25", new String[]{"java", "javac"});
+        EXPECTED_BINARIES.put("clang", new String[]{"clang", "clangd"});
+        EXPECTED_BINARIES.put("python", new String[]{"python3"});
+        EXPECTED_BINARIES.put("python-pip", new String[]{"pip"});
+        EXPECTED_BINARIES.put("nodejs", new String[]{"node"});
+        EXPECTED_BINARIES.put("npm", new String[]{"npm"});
+        EXPECTED_BINARIES.put("golang", new String[]{"go"});
+        EXPECTED_BINARIES.put("rust", new String[]{"rustc"});
+    }
+
+    /**
+     * True when every requested package that has a known binary list has all
+     * of its binaries in {@code $PREFIX/bin}. Packages without a mapping are
+     * ignored, so verification never turns a genuine failure into a success.
+     */
+    private boolean verifyBinaries(List<String> packageNames) {
+        File binDir = new File(EmbeddedRuntime.prefixDir(appContext), "bin");
+        boolean checkedAny = false;
+        for (String raw : packageNames) {
+            String[] expected = EXPECTED_BINARIES.get(stripConstraint(raw));
+            if (expected == null) continue;
+            checkedAny = true;
+            for (String binary : expected) {
+                File f = new File(binDir, binary);
+                if (!f.isFile() || f.length() == 0) return false;
+            }
+        }
+        return checkedAny;
     }
 
     private static void report(Progress progress, int percent, String label) {

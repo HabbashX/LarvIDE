@@ -1,14 +1,20 @@
 package com.larv.ide.infrastructure.install;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import com.larv.ide.infrastructure.run.backend.ExecRequest;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend;
 import com.larv.ide.infrastructure.run.backend.embedded.TermuxPackageInstaller;
+import com.larv.ide.infrastructure.setup.SetupConfig;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -43,15 +49,25 @@ public final class PackageInstallManager {
         private final int id;
         private final String title;
         private final List<String> packages;
+        /** Optional shell command run after the packages are in place (pip/npm). */
+        private final String command;
+        /** Optional pref key set when a command-based LSP install succeeds. */
+        private final String flagKey;
+        /** Optional binary that must exist after the command (e.g. pylsp). */
+        private final String verifyBinary;
         private final List<String> log = Collections.synchronizedList(new ArrayList<>());
         private volatile State state = State.QUEUED;
         private volatile int percent;
         private volatile String detail = "Queued";
 
-        Job(int id, String title, List<String> packages) {
+        Job(int id, String title, List<String> packages, String command, String flagKey,
+            String verifyBinary) {
             this.id = id;
             this.title = title;
             this.packages = Collections.unmodifiableList(new ArrayList<>(packages));
+            this.command = command;
+            this.flagKey = flagKey;
+            this.verifyBinary = verifyBinary;
         }
 
         public int getId() { return id; }
@@ -153,11 +169,21 @@ public final class PackageInstallManager {
     }
 
     public Job enqueue(List<String> packageNames) {
-        List<String> names = new ArrayList<>();
-        for (String name : packageNames) {
-            if (name != null && !name.trim().isEmpty()) names.add(name.trim());
-        }
-        Job job = new Job(nextId.getAndIncrement(), titleFor(names), names);
+        List<String> names = normalize(packageNames);
+        return enqueue(titleFor(names), names, null, null, null);
+    }
+
+    /**
+     * Queue a background install. When {@code command} is non-null it runs
+     * inside the prefix after the packages are installed — this is how pip and
+     * npm language servers are set up, since Termux has no dpkg package for
+     * them. Only one job runs at a time.
+     */
+    public Job enqueue(String title, List<String> packageNames, String command,
+                       String flagKey, String verifyBinary) {
+        List<String> names = normalize(packageNames);
+        Job job = new Job(nextId.getAndIncrement(), title, names, command, flagKey,
+            verifyBinary);
         jobs.add(0, job); // newest first
         prune();
         notifyDispatch();
@@ -167,6 +193,15 @@ public final class PackageInstallManager {
         }
         executor.execute(() -> run(job));
         return job;
+    }
+
+    private static List<String> normalize(List<String> packageNames) {
+        List<String> names = new ArrayList<>();
+        if (packageNames == null) return names;
+        for (String name : packageNames) {
+            if (name != null && !name.trim().isEmpty()) names.add(name.trim());
+        }
+        return names;
     }
 
     private void run(Job job) {
@@ -182,30 +217,94 @@ public final class PackageInstallManager {
         TermuxPackageInstaller installer =
             new TermuxPackageInstaller(appContext, target);
         try {
-            int exit = installer.install(
-                job.getPackages(),
-                job::appendLog,
-                (percent, label) -> {
-                    job.percent = Math.max(0, Math.min(100, percent));
-                    job.detail = label;
-                    notifyDispatch();
-                });
-            if (exit == 0) {
-                job.state = State.SUCCESS;
-                job.percent = 100;
-                job.detail = job.getPackages().size() == 1
-                    ? job.getPackages().get(0) + " installed"
-                    : job.getPackages().size() + " packages installed";
+            int exit;
+            if (job.getPackages().isEmpty()) {
+                exit = 0;
             } else {
+                exit = installer.install(
+                    job.getPackages(),
+                    job::appendLog,
+                    (percent, label) -> {
+                        job.percent = Math.max(0, Math.min(100, percent));
+                        job.detail = label;
+                        notifyDispatch();
+                    });
+            }
+            if (exit != 0) {
                 job.state = State.FAILED;
                 job.detail = "Finished with errors (exit " + exit + ")";
+                notifyDispatch();
+                return;
             }
+            if (job.command != null) {
+                job.detail = "Configuring " + job.title + "…";
+                job.percent = Math.max(job.percent, 88);
+                notifyDispatch();
+                int commandExit = runCommand(target, job);
+                if (commandExit != 0) {
+                    job.state = State.FAILED;
+                    job.detail = "Finished with errors (exit " + commandExit + ")";
+                    notifyDispatch();
+                    return;
+                }
+            }
+            if (job.verifyBinary != null) {
+                File binary = new File(
+                    com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime
+                        .prefixDir(appContext), "bin/" + job.verifyBinary);
+                if (!binary.isFile()) {
+                    fail(job, job.verifyBinary + " was not installed");
+                    return;
+                }
+            }
+            job.state = State.SUCCESS;
+            job.percent = 100;
+            job.detail = job.getPackages().isEmpty()
+                ? job.title + " ready"
+                : (job.getPackages().size() == 1
+                    ? job.getPackages().get(0) + " installed"
+                    : job.getPackages().size() + " packages installed");
+            markInstalled(job);
         } catch (Exception e) {
             Log.w(TAG, "Install failed for " + job.getPackages(), e);
             fail(job, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
             return;
         }
         notifyDispatch();
+    }
+
+    /** Run a post-install shell command inside the prefix, streaming its log. */
+    private int runCommand(EmbeddedLinuxBackend target, Job job) {
+        try {
+            return target.executeCapture(
+                new ExecRequest(Arrays.asList("bash", "-c", job.command), null, false),
+                new EmbeddedLinuxBackend.OutputSink() {
+                    @Override public void onStdout(byte[] data, int len) {
+                        job.appendLog(new String(data, 0, len, StandardCharsets.UTF_8));
+                    }
+                    @Override public void onStderr(byte[] data, int len) {
+                        job.appendLog(new String(data, 0, len, StandardCharsets.UTF_8));
+                    }
+                    @Override public void onExit(int code) { }
+                });
+        } catch (Exception e) {
+            job.appendLog(e.getMessage() == null ? e.toString() : e.getMessage());
+            return -1;
+        }
+    }
+
+    /** Remember successful installs so the UI stops offering them again. */
+    private void markInstalled(Job job) {
+        SharedPreferences prefs = appContext.getSharedPreferences("larv_ide",
+            Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = prefs.edit();
+        for (String pkg : job.getPackages()) {
+            editor.putBoolean(SetupConfig.toolchainFlag(pkg), true);
+        }
+        if (job.flagKey != null) {
+            editor.putBoolean(SetupConfig.lspFlag(job.flagKey), true);
+        }
+        editor.apply();
     }
 
     private void fail(Job job, String message) {

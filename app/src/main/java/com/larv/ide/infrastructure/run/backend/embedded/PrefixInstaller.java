@@ -28,7 +28,7 @@ import java.util.concurrent.Executors;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
-
+// the winner takes it all and the loser has to fall its simples and its plain why should i complain ?
 /**
  * Downloads + extracts the Termux bootstrap (arm64) into private storage
  * on demand over WiFi. Keeps the APK small; true offline only after first install.
@@ -47,12 +47,15 @@ public class PrefixInstaller {
     private static final String TAG = "PrefixInstaller";
     private static final String DEFAULT_BOOTSTRAP_URL =
         "https://github.com/termux/termux-packages/releases/latest/download/bootstrap-aarch64.zip";
-    private static final String REPO_BASE = "https://packages.termux.org/apt/termux-main/";
+    // packages.termux.org redirects (301) to packages.termux.dev; using the
+    // redirect target directly avoids the extra hop and works with the Java
+    // downloader as well as dpkg/apt inside the prefix.
+    private static final String REPO_BASE = "https://packages.termux.dev/apt/termux-main/";
     private static final String PACKAGES_INDEX_URL =
         REPO_BASE + "dists/stable/main/binary-aarch64/Packages";
     /** Written into the prefix when a broken third-party mirror is detected. */
     private static final String MANAGED_SOURCES =
-        "# LarvIDE-managed apt source (add # user-mirror to keep your own)\n"
+        "# Larv Code-managed apt source (add # user-mirror to keep your own)\n"
             + "deb " + REPO_BASE + " stable main\n";
 
     /**
@@ -230,7 +233,7 @@ public class PrefixInstaller {
                 // Disable the extra source instead of overwriting it: keeping a
                 // .list file with an empty body is harmless to apt.
                 Log.d(TAG, "Disabling third-party apt source " + file.getName());
-                writeFile(file, "# disabled by LarvIDE: unreachable/mismatched mirror\n"
+                writeFile(file, "# disabled by Larv Code: unreachable/mismatched mirror\n"
                     .getBytes(StandardCharsets.UTF_8));
             }
             repaired = true;
@@ -261,7 +264,7 @@ public class PrefixInstaller {
 
     /**
      * The bootstrap has no CA bundle, so apt's https method cannot validate
-     * packages.termux.org and exits with "Method https has died unexpectedly".
+     * packages.termux.dev and exits with "Method https has died unexpectedly".
      * Build a bundle from the Android system trust store (already trusted by
      * the Java downloader) and point apt at it.
      */
@@ -317,7 +320,7 @@ public class PrefixInstaller {
             (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setConnectTimeout(30_000);
         conn.setReadTimeout(120_000);
-        conn.setRequestProperty("User-Agent", "LarvIDE/1.0 (Android)");
+        conn.setRequestProperty("User-Agent", "LarvCode/1.0 (Android)");
         conn.setRequestProperty("Accept", "*/*");
         conn.connect();
         int code = conn.getResponseCode();
@@ -358,7 +361,7 @@ public class PrefixInstaller {
             (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setConnectTimeout(30_000);
         conn.setReadTimeout(60_000);
-        conn.setRequestProperty("User-Agent", "LarvIDE/1.0 (Android)");
+        conn.setRequestProperty("User-Agent", "LarvCode/1.0 (Android)");
         conn.setRequestProperty("Accept", "*/*");
         conn.connect();
         int code = conn.getResponseCode();
@@ -714,7 +717,7 @@ public class PrefixInstaller {
             (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setConnectTimeout(30_000);
         conn.setReadTimeout(120_000);
-        conn.setRequestProperty("User-Agent", "LarvIDE/1.0 (Android)");
+        conn.setRequestProperty("User-Agent", "LarvCode/1.0 (Android)");
         conn.setRequestProperty("Accept", "*/*");
         conn.connect();
         int code = conn.getResponseCode();
@@ -754,7 +757,7 @@ public class PrefixInstaller {
         HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setConnectTimeout(30_000);
         conn.setReadTimeout(300_000);
-        conn.setRequestProperty("User-Agent", "LarvIDE/1.0 (Android)");
+        conn.setRequestProperty("User-Agent", "LarvCode/1.0 (Android)");
         conn.setRequestProperty("Accept", "*/*");
         conn.connect();
         int code = conn.getResponseCode();

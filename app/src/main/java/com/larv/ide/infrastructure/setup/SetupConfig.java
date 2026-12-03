@@ -104,4 +104,12 @@ public final class SetupConfig {
     public static String toolchainFlag(String pkg) {
         return "toolchain_installed_" + pkg;
     }
+
+    /**
+     * Pref key recording an LSP server that was installed by a command (pip or
+     * npm) and therefore has no dpkg entry to inspect.
+     */
+    public static String lspFlag(String name) {
+        return "lsp_installed_" + name;
+    }
 }
