@@ -16,7 +16,7 @@ public class SetupConfigTest {
     public void eachLanguageMapsToOnePackage() {
         Map<SetupConfig.Language, String> map = SetupConfig.packagesFor(
             Arrays.asList(SetupConfig.Language.values()));
-        assertEquals(10, map.size());
+        assertEquals(SetupConfig.Language.values().length, map.size());
         assertEquals("openjdk-17", map.get(SetupConfig.Language.JAVA));
         assertEquals("clang", map.get(SetupConfig.Language.CPP));
         assertEquals("python", map.get(SetupConfig.Language.PYTHON));

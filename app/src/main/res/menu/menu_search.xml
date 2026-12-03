@@ -13,4 +13,24 @@
         android:id="@+id/menu_search_project"
         android:title="Search in Project..." />
 
+    <item
+        android:id="@+id/menu_goto_definition"
+        android:title="Go to Definition" />
+
+    <item
+        android:id="@+id/menu_find_references"
+        android:title="Find References" />
+
+    <item
+        android:id="@+id/menu_hover_info"
+        android:title="Quick Info" />
+
+    <item
+        android:id="@+id/menu_goto_symbol"
+        android:title="Go to Symbol..." />
+
+    <item
+        android:id="@+id/menu_rename_symbol"
+        android:title="Rename Symbol..." />
+
 </menu>

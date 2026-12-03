@@ -596,6 +596,19 @@
             flushPending();
         };
 
+        // Cursor position for native LSP navigation when no event has fired.
+        window.getCursorInfo = function() {
+            var p = editor ? editor.getPosition() : null;
+            return p ? { line: p.lineNumber, column: p.column } : null;
+        };
+
+        // Let the editor trigger native navigation (definition, references, ...).
+        window.requestLsp = function(action) {
+            if (window.LarvIDE && window.LarvIDE.onLspAction) {
+                window.LarvIDE.onLspAction(action);
+            }
+        };
+
         // Insert text at the cursor from the native symbol bar (phone
         // keyboards lack braces/semicolons). 'TAB' triggers a real tab.
         window.insertText = function(text) {

@@ -34,6 +34,8 @@ public class EditorFragment extends Fragment {
                                     String memberOf, int requestId, CompletionCallback callback);
         String onImportCandidatesRequested(String className);
         void onEditorReady();
+        /** Editor-initiated LSP action: definition, references, hover, symbols, rename. */
+        void onLspAction(String action);
     }
     public interface CompletionCallback { void onCompletions(List<CompletionItem> completions);}
 
@@ -354,6 +356,13 @@ public class EditorFragment extends Fragment {
         public void onEditorReady() {
             if (listener != null) {
                 listener.onEditorReady();
+            }
+        }
+
+        @JavascriptInterface
+        public void onLspAction(String action) {
+            if (listener != null) {
+                listener.onLspAction(action == null ? "" : action);
             }
         }
     }

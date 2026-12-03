@@ -941,14 +941,8 @@ public class MainActivity extends AppCompatActivity
 
     private static String lspLangFor(String file) {
         if (file == null) return null;
-        String f = file.toLowerCase(java.util.Locale.ROOT);
-        if (f.endsWith(".java")) return "java";
-        if (f.endsWith(".py")) return "python";
-        if (f.endsWith(".c") || f.endsWith(".cc") || f.endsWith(".cpp")
-            || f.endsWith(".cxx") || f.endsWith(".h") || f.endsWith(".hpp")) return "cpp";
-        if (f.endsWith(".js") || f.endsWith(".jsx") || f.endsWith(".ts")
-            || f.endsWith(".tsx")) return "typescript";
-        return null;
+        return com.larv.ide.infrastructure.analysis.LspProvider.idForFile(
+            new File(file).getName());
     }
 
     /** Merge compiler errors, inspections and LSP diagnostics into one list. */
@@ -1231,6 +1225,19 @@ public class MainActivity extends AppCompatActivity
             if (openFile != null && editorFragment != null) {
                 editorFragment.setContent(currentEditorFile, openFile.getContent());
             }
+        }
+    }
+
+    @Override
+    public void onLspAction(String action) {
+        if (action == null) return;
+        switch (action) {
+            case "definition": lspGoToDefinition(); break;
+            case "references": lspFindReferences(); break;
+            case "hover": lspQuickInfo(); break;
+            case "symbols": lspDocumentSymbols(); break;
+            case "rename": lspRenameSymbol(); break;
+            default: break;
         }
     }
 
@@ -1608,6 +1615,258 @@ public class MainActivity extends AppCompatActivity
 
     void showDatabaseDialog() {
         MainDialogs.showDatabase(this);
+    }
+
+    // ---------------------------------------------------------- LSP navigation
+
+    void lspGoToDefinition() {
+        requestLocations("Go to definition", true);
+    }
+
+    void lspFindReferences() {
+        requestLocations("Find references", false);
+    }
+
+    private void requestLocations(String title, boolean definition) {
+        String lang = requireLanguageServer();
+        if (lang == null) return;
+        final String file = currentEditorFile;
+        final int line = Math.max(1, lastStatusLine);
+        final int column = Math.max(1, lastStatusColumn);
+        if (definition) {
+            lspManager.requestDefinition(lang, file, line, column,
+                locations -> showLocations(title, locations));
+        } else {
+            lspManager.requestReferences(lang, file, line, column,
+                locations -> showLocations(title, locations));
+        }
+    }
+
+    private void showLocations(String title,
+                               java.util.List<com.larv.ide.infrastructure.analysis
+                                   .LanguageServerManager.Location> locations) {
+        runOnUiThread(() -> {
+            if (locations == null || locations.isEmpty()) {
+                Toast.makeText(this, "No results — is the language server ready?",
+                    Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (locations.size() == 1) {
+                com.larv.ide.infrastructure.analysis.LanguageServerManager.Location loc =
+                    locations.get(0);
+                goToLineInEditor(loc.file, loc.line);
+                return;
+            }
+            String[] labels = new String[locations.size()];
+            for (int i = 0; i < locations.size(); i++) {
+                com.larv.ide.infrastructure.analysis.LanguageServerManager.Location loc =
+                    locations.get(i);
+                labels[i] = new File(loc.file).getName() + "  : " + loc.line;
+            }
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(title)
+                .setItems(labels, (d, which) -> {
+                    com.larv.ide.infrastructure.analysis.LanguageServerManager.Location loc =
+                        locations.get(which);
+                    goToLineInEditor(loc.file, loc.line);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+        });
+    }
+
+    void lspQuickInfo() {
+        String lang = requireLanguageServer();
+        if (lang == null) return;
+        lspManager.requestHover(lang, currentEditorFile,
+            Math.max(1, lastStatusLine), Math.max(1, lastStatusColumn), text -> {
+                runOnUiThread(() -> {
+                    String body = text == null ? "" : text.trim();
+                    if (body.isEmpty()) {
+                        Toast.makeText(this, "No quick info at the cursor",
+                            Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    new androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("Quick info")
+                        .setMessage(body)
+                        .setPositiveButton("Close", null)
+                        .show();
+                });
+            });
+    }
+
+    void lspDocumentSymbols() {
+        String lang = requireLanguageServer();
+        if (lang == null) return;
+        lspManager.requestDocumentSymbols(lang, currentEditorFile, symbols -> runOnUiThread(() -> {
+            if (symbols == null || symbols.isEmpty()) {
+                Toast.makeText(this, "No symbols found", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String[] labels = new String[symbols.size()];
+            for (int i = 0; i < symbols.size(); i++) {
+                com.larv.ide.infrastructure.analysis.LanguageServerManager.Symbol symbol =
+                    symbols.get(i);
+                String prefix = symbol.container == null || symbol.container.isEmpty()
+                    ? "" : symbol.container + " · ";
+                labels[i] = prefix + symbol.name + "    " + symbol.line;
+            }
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Go to symbol")
+                .setItems(labels, (d, which) ->
+                    goToLineInEditor(currentEditorFile, symbols.get(which).line))
+                .setNegativeButton("Cancel", null)
+                .show();
+        }));
+    }
+
+    void lspRenameSymbol() {
+        String lang = requireLanguageServer();
+        if (lang == null) return;
+        final EditText input = MainDialogs.createIdeInput(this, "New name");
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Rename symbol")
+            .setView(MainDialogs.wrapDialogView(this, input))
+            .setPositiveButton("Rename", (d, w) -> {
+                String newName = input.getText().toString().trim();
+                if (newName.isEmpty()) {
+                    Toast.makeText(this, "New name cannot be empty",
+                        Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                lspManager.requestRename(lang, currentEditorFile,
+                    Math.max(1, lastStatusLine), Math.max(1, lastStatusColumn), newName,
+                    (edits, error) -> {
+                        if (error != null) {
+                            runOnUiThread(() -> Toast.makeText(this,
+                                "Rename failed: " + error, Toast.LENGTH_LONG).show());
+                        } else if (edits == null || edits.isEmpty()) {
+                            runOnUiThread(() -> Toast.makeText(this,
+                                "Nothing to rename at the cursor",
+                                Toast.LENGTH_SHORT).show());
+                        } else {
+                            applyRenameEdits(edits);
+                        }
+                    });
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private String requireLanguageServer() {
+        if (currentEditorFile == null || currentEditorFile.isEmpty()) {
+            Toast.makeText(this, "Open a file first", Toast.LENGTH_SHORT).show();
+            return null;
+        }
+        String lang = lspLangFor(currentEditorFile);
+        if (lang == null) {
+            Toast.makeText(this, "No language server for this file type",
+                Toast.LENGTH_SHORT).show();
+            return null;
+        }
+        com.larv.ide.infrastructure.analysis.LspProvider provider =
+            com.larv.ide.infrastructure.analysis.LspProvider.byId(lang);
+        String title = provider != null ? provider.title : lang;
+        if (!com.larv.ide.infrastructure.analysis.LanguageServerManager
+                .isEnabled(prefs, lang)) {
+            Toast.makeText(this, "Enable the " + title
+                + " language server in Settings → Language Servers", Toast.LENGTH_LONG).show();
+            return null;
+        }
+        if (lspManager == null || !lspManager.isReady(lang)) {
+            Toast.makeText(this, title + " language server is not running. Install it from "
+                + "Packages, then keep it enabled in Settings.", Toast.LENGTH_LONG).show();
+            return null;
+        }
+        return lang;
+    }
+
+    /** Apply LSP WorkspaceEdit text edits to disk and the open editor. */
+    private void applyRenameEdits(
+            java.util.List<com.larv.ide.infrastructure.analysis
+                .LanguageServerManager.TextEdit> edits) {
+        compilerExecutor.execute(() -> {
+            java.util.Map<String, java.util.List<com.larv.ide.infrastructure.analysis
+                .LanguageServerManager.TextEdit>> byFile = new java.util.LinkedHashMap<>();
+            for (com.larv.ide.infrastructure.analysis.LanguageServerManager.TextEdit edit : edits) {
+                byFile.computeIfAbsent(edit.file, k -> new java.util.ArrayList<>()).add(edit);
+            }
+            int changed = 0;
+            for (java.util.Map.Entry<String, java.util.List<com.larv.ide.infrastructure.analysis
+                    .LanguageServerManager.TextEdit>> entry : byFile.entrySet()) {
+                String path = entry.getKey();
+                OpenFile open = findOpenFile(path);
+                try {
+                    String original = open != null ? open.getContent()
+                        : new String(java.nio.file.Files.readAllBytes(
+                            new File(path).toPath()), "UTF-8");
+                    String updated = applyTextEdits(original, entry.getValue());
+                    if (updated.equals(original)) continue;
+                    java.nio.file.Files.write(new File(path).toPath(),
+                        updated.getBytes("UTF-8"));
+                    changed++;
+                    if (open != null) {
+                        open.setContent(updated);
+                        open.setModified(false);
+                        final String finalUpdated = updated;
+                        runOnUiThread(() -> {
+                            if (path.equals(currentEditorFile) && editorFragment != null) {
+                                editorFragment.setContent(path, finalUpdated);
+                            }
+                            updateTabModified(path, false);
+                        });
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            final int total = changed;
+            runOnUiThread(() -> Toast.makeText(this,
+                total == 0 ? "No changes applied" : "Renamed across " + total + " file(s)",
+                Toast.LENGTH_SHORT).show());
+        });
+    }
+
+    private static String applyTextEdits(String content,
+            java.util.List<com.larv.ide.infrastructure.analysis.LanguageServerManager.TextEdit> edits) {
+        int[] lineStarts = new int[countLines(content)];
+        lineStarts[0] = 0;
+        int lineIndex = 1;
+        for (int i = 0; i < content.length(); i++) {
+            if (content.charAt(i) == '\n' && lineIndex < lineStarts.length) {
+                lineStarts[lineIndex++] = i + 1;
+            }
+        }
+        // Apply from the end so earlier offsets stay valid.
+        java.util.List<com.larv.ide.infrastructure.analysis.LanguageServerManager.TextEdit> sorted =
+            new java.util.ArrayList<>(edits);
+        sorted.sort((a, b) -> {
+            int oa = offsetOf(lineStarts, content.length(), a.startLine, a.startColumn);
+            int ob = offsetOf(lineStarts, content.length(), b.startLine, b.startColumn);
+            return Integer.compare(ob, oa);
+        });
+        StringBuilder sb = new StringBuilder(content);
+        for (com.larv.ide.infrastructure.analysis.LanguageServerManager.TextEdit edit : sorted) {
+            int start = offsetOf(lineStarts, content.length(), edit.startLine, edit.startColumn);
+            int end = offsetOf(lineStarts, content.length(), edit.endLine, edit.endColumn);
+            if (start < 0 || end < start || end > sb.length()) continue;
+            sb.replace(start, end, edit.newText == null ? "" : edit.newText);
+        }
+        return sb.toString();
+    }
+
+    private static int countLines(String content) {
+        int lines = 0;
+        for (int i = 0; i < content.length(); i++) {
+            if (content.charAt(i) == '\n') lines++;
+        }
+        return lines + 1;
+    }
+
+    private static int offsetOf(int[] lineStarts, int length, int line, int column) {
+        int index = Math.max(0, line - 1);
+        if (index >= lineStarts.length) return length;
+        return Math.min(length, lineStarts[index] + Math.max(0, column - 1));
     }
 
     @Override

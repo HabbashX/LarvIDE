@@ -40,21 +40,34 @@ public final class LanguageServerManager {
     private static final String TAG = "LangServer";
     private static final String PREFIX = "lsp.";
 
-    public static final String[] LANGS = {"java", "python", "cpp", "typescript"};
-    public static final String[] LANGUAGE_IDS = {"java", "python", "cpp", "typescript"};
-    public static final String[] DEFAULT_COMMANDS = {
-        "jdtls",
-        "pylsp",
-        "clangd",
-        "typescript-language-server --stdio"
-    };
-    public static final String[] PACKAGES = {
-        "Eclipse JDT Language Server — manual install (not packaged by Termux)",
-        "python-lsp-server — install from Packages (pip)",
-        "clang — bundles clangd",
-        "typescript-language-server — install from Packages (npm)"
-    };
-    public static final String[] TITLES = {"Java", "Python", "C/C++", "TypeScript / JavaScript"};
+    /** Provider ids, derived from the {@link LspProvider} matrix. */
+    public static final String[] LANGS;
+    public static final String[] LANGUAGE_IDS;
+    public static final String[] DEFAULT_COMMANDS;
+    public static final String[] PACKAGES;
+    public static final String[] TITLES;
+    /** Browser-safe file mapping for the editor's language id. */
+    public static final String[] HEAVY;
+
+    static {
+        java.util.List<LspProvider> providers = LspProvider.all();
+        int n = providers.size();
+        LANGS = new String[n];
+        LANGUAGE_IDS = new String[n];
+        DEFAULT_COMMANDS = new String[n];
+        PACKAGES = new String[n];
+        TITLES = new String[n];
+        HEAVY = new String[n];
+        for (int i = 0; i < n; i++) {
+            LspProvider p = providers.get(i);
+            LANGS[i] = p.id;
+            LANGUAGE_IDS[i] = p.languageId;
+            DEFAULT_COMMANDS[i] = p.command;
+            PACKAGES[i] = p.installHint;
+            TITLES[i] = p.title;
+            HEAVY[i] = p.heavy ? "heavy" : "light";
+        }
+    }
 
     public interface DiagnosticsCallback {
         void onDiagnostics(String file, List<Diagnostic> diagnostics);
@@ -121,7 +134,8 @@ public final class LanguageServerManager {
     }
 
     public static String commandFor(SharedPreferences prefs, String lang) {
-        String fallback = DEFAULT_COMMANDS[indexOf(lang)];
+        int index = indexOf(lang);
+        String fallback = index >= 0 ? DEFAULT_COMMANDS[index] : lang;
         return prefs.getString(PREFIX + lang + ".command", fallback);
     }
 
@@ -129,7 +143,7 @@ public final class LanguageServerManager {
         for (int i = 0; i < LANGS.length; i++) {
             if (LANGS[i].equals(lang)) return i;
         }
-        return 0;
+        return -1;
     }
 
     /** Stop servers whose language was disabled, start newly enabled ones. */
@@ -248,6 +262,20 @@ public final class LanguageServerManager {
         definition.addProperty("linkSupport", false);
         textDocument.add("definition", definition);
 
+        JsonObject references = new JsonObject();
+        references.addProperty("dynamicRegistration", false);
+        textDocument.add("references", references);
+
+        JsonObject documentSymbol = new JsonObject();
+        documentSymbol.addProperty("dynamicRegistration", false);
+        documentSymbol.addProperty("hierarchicalDocumentSymbolSupport", true);
+        textDocument.add("documentSymbol", documentSymbol);
+
+        JsonObject rename = new JsonObject();
+        rename.addProperty("dynamicRegistration", false);
+        rename.addProperty("prepareSupport", false);
+        textDocument.add("rename", rename);
+
         caps.add("textDocument", textDocument);
         return caps;
     }
@@ -265,7 +293,7 @@ public final class LanguageServerManager {
             server.versions.put(uri, 1);
             JsonObject textDocument = new JsonObject();
             textDocument.addProperty("uri", uri);
-            textDocument.addProperty("languageId", LANGUAGE_IDS[indexOf(lang)]);
+            textDocument.addProperty("languageId", LspProvider.languageIdFor(lang));
             textDocument.addProperty("version", 1);
             textDocument.addProperty("text", content == null ? "" : content);
             JsonObject params = new JsonObject();
@@ -411,6 +439,364 @@ public final class LanguageServerManager {
         }
     }
 
+    // ----------------------------------------------------------- navigation
+
+    /** A 1-based location in a file. */
+    public static final class Location {
+        public final String file;
+        public final int line;
+        public final int column;
+
+        public Location(String file, int line, int column) {
+            this.file = file;
+            this.line = Math.max(1, line);
+            this.column = Math.max(1, column);
+        }
+    }
+
+    /** A document symbol for the outline / go-to-symbol list. */
+    public static final class Symbol {
+        public final String name;
+        public final int kind;
+        public final int line;
+        public final int column;
+        public final String container;
+
+        public Symbol(String name, int kind, int line, int column, String container) {
+            this.name = name;
+            this.kind = kind;
+            this.line = Math.max(1, line);
+            this.column = Math.max(1, column);
+            this.container = container;
+        }
+    }
+
+    /** One text replacement produced by rename. 1-based line/column. */
+    public static final class TextEdit {
+        public final String file;
+        public final int startLine;
+        public final int startColumn;
+        public final int endLine;
+        public final int endColumn;
+        public final String newText;
+
+        public TextEdit(String file, int startLine, int startColumn, int endLine,
+                        int endColumn, String newText) {
+            this.file = file;
+            this.startLine = startLine;
+            this.startColumn = startColumn;
+            this.endLine = endLine;
+            this.endColumn = endColumn;
+            this.newText = newText;
+        }
+    }
+
+    public interface LocationsCallback { void onLocations(List<Location> locations); }
+    public interface HoverCallback { void onHover(String text); }
+    public interface SymbolsCallback { void onSymbols(List<Symbol> symbols); }
+    public interface RenameCallback { void onEdits(List<TextEdit> edits, String error); }
+
+    private interface ResponseHandler {
+        void onResult(JsonElement result);
+        void onError(String message);
+    }
+
+    private final Map<Integer, ResponseHandler> pendingRequests = new HashMap<>();
+
+    public void requestDefinition(String lang, String file, int line, int column,
+                                  LocationsCallback callback) {
+        JsonObject params = positionParams(file, line, column);
+        if (params == null) {
+            callback.onLocations(Collections.emptyList());
+            return;
+        }
+        request(lang, "textDocument/definition", params, locationsHandler(callback));
+    }
+
+    public void requestReferences(String lang, String file, int line, int column,
+                                  LocationsCallback callback) {
+        JsonObject params = positionParams(file, line, column);
+        if (params == null) {
+            callback.onLocations(Collections.emptyList());
+            return;
+        }
+        JsonObject context = new JsonObject();
+        context.addProperty("includeDeclaration", true);
+        params.add("context", context);
+        request(lang, "textDocument/references", params, locationsHandler(callback));
+    }
+
+    public void requestHover(String lang, String file, int line, int column,
+                             HoverCallback callback) {
+        JsonObject params = positionParams(file, line, column);
+        if (params == null) {
+            callback.onHover("");
+            return;
+        }
+        request(lang, "textDocument/hover", params, new ResponseHandler() {
+            @Override public void onResult(JsonElement result) {
+                callback.onHover(parseHover(result));
+            }
+            @Override public void onError(String message) {
+                callback.onHover("");
+            }
+        });
+    }
+
+    public void requestDocumentSymbols(String lang, String file, SymbolsCallback callback) {
+        JsonObject doc = new JsonObject();
+        doc.addProperty("uri", fileUri(new File(file)));
+        JsonObject params = new JsonObject();
+        params.add("textDocument", doc);
+        request(lang, "textDocument/documentSymbol", params, new ResponseHandler() {
+            @Override public void onResult(JsonElement result) {
+                callback.onSymbols(parseSymbols(result, file));
+            }
+            @Override public void onError(String message) {
+                callback.onSymbols(Collections.emptyList());
+            }
+        });
+    }
+
+    public void requestRename(String lang, String file, int line, int column, String newName,
+                              RenameCallback callback) {
+        JsonObject params = positionParams(file, line, column);
+        if (params == null) {
+            callback.onEdits(Collections.emptyList(), "No file");
+            return;
+        }
+        params.addProperty("newName", newName);
+        request(lang, "textDocument/rename", params, new ResponseHandler() {
+            @Override public void onResult(JsonElement result) {
+                callback.onEdits(parseWorkspaceEdit(result), null);
+            }
+            @Override public void onError(String message) {
+                callback.onEdits(Collections.emptyList(), message);
+            }
+        });
+    }
+
+    private ResponseHandler locationsHandler(LocationsCallback callback) {
+        return new ResponseHandler() {
+            @Override public void onResult(JsonElement result) {
+                callback.onLocations(parseLocations(result));
+            }
+            @Override public void onError(String message) {
+                callback.onLocations(Collections.emptyList());
+            }
+        };
+    }
+
+    private JsonObject positionParams(String file, int line, int column) {
+        if (file == null) return null;
+        JsonObject position = new JsonObject();
+        position.addProperty("line", Math.max(0, line - 1));
+        position.addProperty("character", Math.max(0, column - 1));
+        JsonObject doc = new JsonObject();
+        doc.addProperty("uri", fileUri(new File(file)));
+        JsonObject params = new JsonObject();
+        params.add("textDocument", doc);
+        params.add("position", position);
+        return params;
+    }
+
+    private void request(String lang, String method, JsonObject params,
+                         ResponseHandler handler) {
+        send(lang, method, params, handler);
+    }
+
+    /**
+     * Send a request to a ready server. On timeout or an unavailable server the
+     * handler receives {@link ResponseHandler#onError}. Returns the request id.
+     */
+    private int send(String lang, String method, JsonObject params, ResponseHandler handler) {
+        Server server = servers.get(lang);
+        if (server == null || !server.ready) {
+            handler.onError("Language server for " + lang + " is not running");
+            return -1;
+        }
+        final int id = server.nextId();
+        synchronized (pendingRequests) {
+            pendingRequests.put(id, handler);
+        }
+        timeoutHandler.postDelayed(() -> {
+            ResponseHandler pending;
+            synchronized (pendingRequests) {
+                pending = pendingRequests.remove(id);
+            }
+            if (pending != null) pending.onError("Request timed out");
+        }, 2500);
+        executor.execute(() -> {
+            JsonObject request = new JsonObject();
+            request.addProperty("jsonrpc", "2.0");
+            request.addProperty("id", id);
+            request.addProperty("method", method);
+            request.add("params", params);
+            server.send(request);
+        });
+        return id;
+    }
+
+    private void deliverResponse(int id, JsonElement result, String error) {
+        ResponseHandler handler;
+        synchronized (pendingRequests) {
+            handler = pendingRequests.remove(id);
+        }
+        if (handler == null) return;
+        if (error != null) handler.onError(error);
+        else handler.onResult(result);
+    }
+
+    private List<Location> parseLocations(JsonElement result) {
+        List<Location> out = new ArrayList<>();
+        if (result == null || result.isJsonNull()) return out;
+        if (result.isJsonArray()) {
+            for (JsonElement element : result.getAsJsonArray()) {
+                addLocation(out, element);
+            }
+        } else {
+            addLocation(out, result);
+        }
+        return out;
+    }
+
+    private void addLocation(List<Location> out, JsonElement element) {
+        if (element == null || !element.isJsonObject()) return;
+        JsonObject obj = element.getAsJsonObject();
+        String uri = obj.has("uri") ? obj.get("uri").getAsString()
+            : obj.has("targetUri") ? obj.get("targetUri").getAsString() : null;
+        JsonObject range = obj.has("range") && obj.get("range").isJsonObject()
+            ? obj.getAsJsonObject("range")
+            : obj.has("targetSelectionRange") && obj.get("targetSelectionRange").isJsonObject()
+                ? obj.getAsJsonObject("targetSelectionRange") : null;
+        if (uri == null || range == null) return;
+        JsonObject start = range.has("start") ? range.getAsJsonObject("start") : null;
+        if (start == null) return;
+        out.add(new Location(pathOf(uri),
+            start.has("line") ? start.get("line").getAsInt() + 1 : 1,
+            start.has("character") ? start.get("character").getAsInt() + 1 : 1));
+    }
+
+    private String parseHover(JsonElement result) {
+        if (result == null || !result.isJsonObject()) return "";
+        JsonObject obj = result.getAsJsonObject();
+        if (obj.has("contents")) return hoverText(obj.get("contents"));
+        return "";
+    }
+
+    private String hoverText(JsonElement contents) {
+        if (contents == null || contents.isJsonNull()) return "";
+        if (contents.isJsonPrimitive()) return contents.getAsString();
+        if (contents.isJsonArray()) {
+            StringBuilder sb = new StringBuilder();
+            for (JsonElement element : contents.getAsJsonArray()) {
+                String text = hoverText(element);
+                if (text.isEmpty()) continue;
+                if (sb.length() > 0) sb.append("\n\n");
+                sb.append(text);
+                if (sb.length() > 4000) break;
+            }
+            return sb.toString();
+        }
+        JsonObject obj = contents.getAsJsonObject();
+        if (obj.has("value")) return obj.get("value").getAsString();
+        return "";
+    }
+
+    private List<Symbol> parseSymbols(JsonElement result, String file) {
+        List<Symbol> out = new ArrayList<>();
+        if (result == null || !result.isJsonArray()) return out;
+        for (JsonElement element : result.getAsJsonArray()) {
+            if (out.size() >= 300) break;
+            if (!element.isJsonObject()) continue;
+            JsonObject obj = element.getAsJsonObject();
+            String name = obj.has("name") ? obj.get("name").getAsString() : "";
+            int kind = obj.has("kind") ? obj.get("kind").getAsInt() : 0;
+            String container = obj.has("containerName")
+                ? obj.get("containerName").getAsString() : "";
+            JsonObject range = obj.has("selectionRange") && obj.get("selectionRange").isJsonObject()
+                ? obj.getAsJsonObject("selectionRange")
+                : obj.has("location") && obj.get("location").isJsonObject()
+                    ? obj.getAsJsonObject("location").getAsJsonObject("range")
+                    : obj.has("range") ? obj.getAsJsonObject("range") : null;
+            if (range != null && range.has("start")) {
+                JsonObject start = range.getAsJsonObject("start");
+                out.add(new Symbol(name, kind,
+                    start.has("line") ? start.get("line").getAsInt() + 1 : 1,
+                    start.has("character") ? start.get("character").getAsInt() + 1 : 1,
+                    container));
+            }
+            if (obj.has("children") && obj.get("children").isJsonArray()) {
+                for (JsonElement child : obj.getAsJsonArray("children")) {
+                    if (out.size() >= 300) break;
+                    addSymbol(out, child, container.isEmpty() ? name : container);
+                }
+            }
+        }
+        return out;
+    }
+
+    private void addSymbol(List<Symbol> out, JsonElement element, String container) {
+        if (element == null || !element.isJsonObject()) return;
+        JsonObject obj = element.getAsJsonObject();
+        String name = obj.has("name") ? obj.get("name").getAsString() : "";
+        int kind = obj.has("kind") ? obj.get("kind").getAsInt() : 0;
+        JsonObject range = obj.has("selectionRange") && obj.get("selectionRange").isJsonObject()
+            ? obj.getAsJsonObject("selectionRange")
+            : obj.has("range") ? obj.getAsJsonObject("range") : null;
+        if (range != null && range.has("start")) {
+            JsonObject start = range.getAsJsonObject("start");
+            out.add(new Symbol(name, kind,
+                start.has("line") ? start.get("line").getAsInt() + 1 : 1,
+                start.has("character") ? start.get("character").getAsInt() + 1 : 1,
+                container));
+        }
+        if (obj.has("children") && obj.get("children").isJsonArray()) {
+            for (JsonElement child : obj.getAsJsonArray("children")) {
+                addSymbol(out, child, name);
+            }
+        }
+    }
+
+    private List<TextEdit> parseWorkspaceEdit(JsonElement result) {
+        List<TextEdit> edits = new ArrayList<>();
+        if (result == null || !result.isJsonObject()) return edits;
+        JsonObject obj = result.getAsJsonObject();
+        if (obj.has("changes") && obj.get("changes").isJsonObject()) {
+            JsonObject changes = obj.getAsJsonObject("changes");
+            for (Map.Entry<String, JsonElement> entry : changes.entrySet()) {
+                addEdits(edits, pathOf(entry.getKey()), entry.getValue());
+            }
+        }
+        if (obj.has("documentChanges") && obj.get("documentChanges").isJsonArray()) {
+            for (JsonElement element : obj.getAsJsonArray("documentChanges")) {
+                if (!element.isJsonObject()) continue;
+                JsonObject change = element.getAsJsonObject();
+                if (!change.has("textDocument") || !change.has("edits")) continue;
+                String uri = change.getAsJsonObject("textDocument").get("uri").getAsString();
+                addEdits(edits, pathOf(uri), change.get("edits"));
+            }
+        }
+        return edits;
+    }
+
+    private void addEdits(List<TextEdit> out, String file, JsonElement array) {
+        if (array == null || !array.isJsonArray()) return;
+        for (JsonElement element : array.getAsJsonArray()) {
+            if (!element.isJsonObject()) continue;
+            JsonObject edit = element.getAsJsonObject();
+            JsonObject range = edit.has("range") ? edit.getAsJsonObject("range") : null;
+            if (range == null) continue;
+            JsonObject start = range.getAsJsonObject("start");
+            JsonObject end = range.getAsJsonObject("end");
+            String text = edit.has("newText") ? edit.get("newText").getAsString() : "";
+            out.add(new TextEdit(file,
+                start.get("line").getAsInt() + 1, start.get("character").getAsInt() + 1,
+                end.get("line").getAsInt() + 1, end.get("character").getAsInt() + 1,
+                text));
+        }
+    }
+
     private static JsonObject closeParams(String uri) {
         JsonObject doc = new JsonObject();
         doc.addProperty("uri", uri);
@@ -450,10 +836,16 @@ public final class LanguageServerManager {
         if (callback == null) return;
         notifyStatus(servers.get(lang), STATE_FAILED, String.valueOf(message));
         String text = "Language server '" + lang + "' could not start. "
-            + "Install '" + PACKAGES[indexOf(lang)] + "' first."
+            + "Install '" + (indexOf(lang) >= 0 ? PACKAGES[indexOf(lang)] : lang) + "' first."
             + (message == null ? "" : " (" + message + ")");
         Diagnostic d = new Diagnostic(lang + ".lsp", 1, 1, text, Diagnostic.Severity.WARNING);
         callback.onDiagnostics(lang + ".lsp", Collections.singletonList(d));
+    }
+
+    /** True once the initialize handshake finished for this language. */
+    public boolean isReady(String lang) {
+        Server server = servers.get(lang);
+        return server != null && server.ready;
     }
 
     public void stop(String lang) {
@@ -467,6 +859,14 @@ public final class LanguageServerManager {
 
     private static String fileUri(File file) {
         return file.toURI().toString();
+    }
+
+    private static String pathOf(String uri) {
+        try {
+            return uri.startsWith("file://") ? new java.net.URI(uri).getPath() : uri;
+        } catch (Exception e) {
+            return uri;
+        }
     }
 
     private static void writeFrame(OutputStream out, String json) throws Exception {
@@ -584,6 +984,10 @@ public final class LanguageServerManager {
                         sendNotification(this, "initialized", new JsonObject());
                         flushQueued();
                         notifyStatus(this, STATE_READY, "Language server ready");
+                    } else {
+                        String error = obj.has("error") ? obj.get("error").toString() : null;
+                        deliverResponse(id,
+                            obj.has("result") ? obj.get("result") : null, error);
                     }
                     return;
                 }
@@ -647,14 +1051,6 @@ public final class LanguageServerManager {
                 response.add("result", com.google.gson.JsonNull.INSTANCE);
             }
             send(response);
-        }
-
-        private String pathOf(String uri) {
-            try {
-                return uri.startsWith("file://") ? new java.net.URI(uri).getPath() : uri;
-            } catch (Exception e) {
-                return uri;
-            }
         }
 
         void shutdown() {

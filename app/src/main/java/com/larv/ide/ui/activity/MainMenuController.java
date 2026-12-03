@@ -88,6 +88,21 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_search_project) {
             activity.projectActions.showProjectSearchDialog();
             return true;
+        } else if (itemId == R.id.menu_goto_definition) {
+            activity.lspGoToDefinition();
+            return true;
+        } else if (itemId == R.id.menu_find_references) {
+            activity.lspFindReferences();
+            return true;
+        } else if (itemId == R.id.menu_hover_info) {
+            activity.lspQuickInfo();
+            return true;
+        } else if (itemId == R.id.menu_goto_symbol) {
+            activity.lspDocumentSymbols();
+            return true;
+        } else if (itemId == R.id.menu_rename_symbol) {
+            activity.lspRenameSymbol();
+            return true;
         } else if (itemId == R.id.menu_toggle_project) {
             activity.toggleLeftWindow();
             return true;

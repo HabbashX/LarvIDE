@@ -906,6 +906,8 @@ public class SettingsDialog {
             com.larv.ide.infrastructure.analysis.LanguageServerManager.DEFAULT_COMMANDS;
         final String[] packages =
             com.larv.ide.infrastructure.analysis.LanguageServerManager.PACKAGES;
+        final String[] heavy =
+            com.larv.ide.infrastructure.analysis.LanguageServerManager.HEAVY;
 
         final java.util.List<EditText> commandFields = new java.util.ArrayList<>();
         final java.util.List<String> commandLangs = new java.util.ArrayList<>();
@@ -914,6 +916,12 @@ public class SettingsDialog {
             final String key = "lsp." + lang + ".enabled";
             pane.addView(sectionTitle(activity, titles[i]));
             pane.addView(label(activity, "Requires: " + packages[i]));
+            if (i < heavy.length && "heavy".equals(heavy[i])) {
+                android.widget.TextView heavyNote = label(activity,
+                    "Heavy server — on 2 GB devices enable only one at a time.");
+                heavyNote.setTextColor(ContextCompat.getColor(activity, R.color.warning));
+                pane.addView(heavyNote);
+            }
             pane.addView(toggle(activity, accent, "Enable " + titles[i] + " language server",
                 prefs.getBoolean(key, false),
                 (button, checked) -> {
