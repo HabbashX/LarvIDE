@@ -66,6 +66,7 @@ public final class PackageBrowserDialog {
 
     private static final class Browser {
         final Activity activity;
+        final EmbeddedLinuxBackend backend;
         final TermuxPackageInstaller installer;
         final ExecutorService executor = Executors.newSingleThreadExecutor();
         final List<TermuxPackageInstaller.Pkg> all = new ArrayList<>();
@@ -77,6 +78,7 @@ public final class PackageBrowserDialog {
 
         Browser(Activity activity, EmbeddedLinuxBackend backend) {
             this.activity = activity;
+            this.backend = backend;
             this.installer = new TermuxPackageInstaller(activity, backend);
         }
 
@@ -103,12 +105,37 @@ public final class PackageBrowserDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             root.addView(searchLayout);
 
+            LinearLayout toolbar = new LinearLayout(activity);
+            toolbar.setOrientation(LinearLayout.HORIZONTAL);
+            toolbar.setGravity(Gravity.CENTER_VERTICAL);
+            toolbar.setPadding(0, dp(6), 0, dp(6));
+            root.addView(toolbar);
+
             MaterialButton toolkit = new MaterialButton(activity, null,
                 com.google.android.material.R.attr.materialButtonOutlinedStyle);
-            toolkit.setText("Install recommended toolkit");
-            toolkit.setTextSize(12);
+            toolkit.setText("Recommended toolkit");
+            toolkit.setTextSize(11);
+            toolkit.setAllCaps(false);
+            toolkit.setMinHeight(dp(36));
+            toolkit.setMinimumHeight(dp(36));
             toolkit.setOnClickListener(v -> installNames(Arrays.asList(RECOMMENDED), toolkit));
-            root.addView(toolkit);
+            LinearLayout.LayoutParams toolkitLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            toolkitLp.rightMargin = dp(8);
+            toolkit.setLayoutParams(toolkitLp);
+            toolbar.addView(toolkit);
+
+            MaterialButton languages = new MaterialButton(activity, null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle);
+            languages.setText("Language toolchains");
+            languages.setTextSize(11);
+            languages.setAllCaps(false);
+            languages.setMinHeight(dp(36));
+            languages.setMinimumHeight(dp(36));
+            languages.setOnClickListener(v -> LanguagePackagesDialog.show(activity, backend));
+            languages.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            toolbar.addView(languages);
 
             RecyclerView list = new RecyclerView(activity);
             list.setLayoutManager(new LinearLayoutManager(activity));
