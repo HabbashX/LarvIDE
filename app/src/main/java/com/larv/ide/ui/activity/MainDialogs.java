@@ -157,33 +157,44 @@ final class MainDialogs {
         root.addView(title);
 
         android.widget.TextView subtitle = new android.widget.TextView(activity);
-        subtitle.setText("Real-World Code IDE for Android  -  v" + version);
+        subtitle.setText("A real-world code IDE for Android  ·  v" + version);
         subtitle.setTextSize(12);
         subtitle.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
         subtitle.setPadding(0, dp(activity, 2), 0, dp(activity, 12));
         root.addView(subtitle);
 
         root.addView(createAboutDivider(activity));
-        root.addView(createAboutSectionTitle(activity, "Purpose"));
+        root.addView(createAboutSectionTitle(activity, "Why Larv Code exists"));
         root.addView(createAboutBody(activity,
-            "Larv Code was built for university students in Gaza who cannot afford laptops. "
-            + "Many students need to pass Java, data-structures and algorithms assignments on a phone alone. "
-            + "Larv Code gives them a complete, offline-first IDE - editor, compiler, runner and terminal - right on Android."));
+            "Larv Code exists because a phone should not stand between a student and a degree. "
+            + "In Gaza, many students cannot afford a laptop, yet they are expected to write Java, "
+            + "data-structure and database assignments. This IDE puts a real editor, compilers, "
+            + "interpreters, databases and a Linux terminal on the one device they already own — "
+            + "offline-first, no account, no subscription."));
+        root.addView(createAboutBody(activity,
+            "It is for students, self-taught developers and anyone who wants to write and run real "
+            + "code on Android without a PC. Nothing is bundled: languages and tools are installed "
+            + "on demand from Packages, so the app stays small and works on 2 GB devices."));
 
         root.addView(createAboutSectionTitle(activity, "Developer"));
-        root.addView(createAboutBody(activity, "Project Developed By Abd Allah Al Habbash"));
+        root.addView(createAboutBody(activity,
+            "Abd Allah Al Habbash (Habbash)\n"
+            + "Software engineer from Gaza · University of Palestine\n"
+            + "Designed, built and maintained independently."));
+        root.addView(createAboutLinkRow(activity, accentColor,
+            "Email: habbashx1@gmail.com", "mailto:habbashx1@gmail.com"));
+        root.addView(createAboutLinkRow(activity, accentColor,
+            "Phone / WhatsApp: +972 56 716 2449", "tel:+972567162449"));
         root.addView(createAboutLinkRow(activity, accentColor,
             "GitHub: github.com/HabbashX", "https://github.com/HabbashX"));
-        root.addView(createAboutLinkRow(activity, accentColor,
-            "Email: abdalahalhabbash@gmail.com", "mailto:abdalahalhabbash@gmail.com"));
-        root.addView(createAboutLinkRow(activity, accentColor,
-            "Phone: 0567162449", "tel:0567162449"));
 
         root.addView(createAboutDivider(activity));
-        root.addView(createAboutSectionTitle(activity, "Support the Project  -  Donate"));
+        root.addView(createAboutSectionTitle(activity, "Support Larv Code"));
         root.addView(createAboutBody(activity,
-            "You can help me to develop the IDE and enhance it for more students. "
-            + "Every donation - even small - keeps the project alive. Thank you!"));
+            "Larv Code is free and stays free for students. If it helps you, a donation keeps "
+            + "development, testing on real devices and new language support going. Every "
+            + "contribution — even small — helps another student code on the phone they already have. "
+            + "Thank you."));
 
         android.widget.LinearLayout donateCard = new android.widget.LinearLayout(activity);
         donateCard.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -198,7 +209,7 @@ final class MainDialogs {
         donateCard.setLayoutParams(cardLp);
 
         android.widget.TextView donateLabel = new android.widget.TextView(activity);
-        donateLabel.setText("PalPay Wallet");
+        donateLabel.setText("PayPal wallet");
         donateLabel.setTextSize(11);
         donateLabel.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
         donateCard.addView(donateLabel);
@@ -209,10 +220,11 @@ final class MainDialogs {
         walletNumber.setTextColor(accentColor);
         walletNumber.setTypeface(null, android.graphics.Typeface.BOLD);
         walletNumber.setTextIsSelectable(true);
+        walletNumber.setOnClickListener(v -> copyWallet(activity));
         donateCard.addView(walletNumber);
 
         android.widget.TextView walletOwner = new android.widget.TextView(activity);
-        walletOwner.setText("Wallet owner: Abd Allah Al Habbash");
+        walletOwner.setText("Wallet owner: Abd Allah Al Habbash\nTap the number to copy it.");
         walletOwner.setTextSize(12);
         walletOwner.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
         walletOwner.setPadding(0, dp(activity, 2), 0, 0);
@@ -222,8 +234,8 @@ final class MainDialogs {
 
         android.widget.TextView licenceNote = new android.widget.TextView(activity);
         licenceNote.setText(
-            "Licence: LarvIDE Educational Source-Available v1.0  -  Free for study & private modification. "
-            + "Publishing a modified version requires permission. See PERMISSIONS.md");
+            "Licence: LarvIDE Educational Source-Available v1.0  ·  Free for study & private "
+            + "modification. Publishing a modified version requires permission. See PERMISSIONS.md");
         licenceNote.setTextSize(10);
         licenceNote.setTextColor(ContextCompat.getColor(activity, R.color.text_disabled));
         licenceNote.setPadding(0, dp(activity, 16), 0, 0);
@@ -240,18 +252,20 @@ final class MainDialogs {
                 } catch (Exception ignored) {
                 }
             })
-            .setNegativeButton("Copy Wallet", (d, w) -> {
-                android.content.ClipboardManager cm =
-                    (android.content.ClipboardManager) activity.getSystemService(
-                        android.content.Context.CLIPBOARD_SERVICE);
-                if (cm != null) {
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText(
-                        "PalPay Wallet", "0567162449"));
-                    Toast.makeText(activity, "Wallet number copied: 0567162449",
-                        Toast.LENGTH_SHORT).show();
-                }
-            })
+            .setNegativeButton("Copy PayPal wallet", (d, w) -> copyWallet(activity))
             .show();
+    }
+
+    private static void copyWallet(Activity activity) {
+        android.content.ClipboardManager cm =
+            (android.content.ClipboardManager) activity.getSystemService(
+                android.content.Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(android.content.ClipData.newPlainText(
+                "PayPal wallet", "0567162449"));
+            Toast.makeText(activity, "PayPal wallet copied: 0567162449",
+                Toast.LENGTH_SHORT).show();
+        }
     }
 
     /**
