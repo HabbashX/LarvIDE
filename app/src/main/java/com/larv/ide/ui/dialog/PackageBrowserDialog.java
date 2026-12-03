@@ -1,13 +1,12 @@
 package com.larv.ide.ui.dialog;
 
 import android.app.Activity;
-import android.content.Context;
+import android.content.SharedPreferences;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -19,19 +18,20 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.larv.ide.R;
 import com.larv.ide.infrastructure.install.PackageInstallManager;
+import com.larv.ide.infrastructure.packages.PackageCatalog;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime;
 import com.larv.ide.infrastructure.run.backend.embedded.PrefixInstaller;
 import com.larv.ide.infrastructure.run.backend.embedded.TermuxPackageInstaller;
+import com.larv.ide.infrastructure.setup.SetupConfig;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -41,11 +41,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Termux package browser: search the cached repository index, see installed
- * state and package size, install single packages or a recommended toolkit.
- * Network and dpkg work always happen on one small background executor.
+ * The single place to install languages, databases, build tools and utilities.
+ * The curated {@link PackageCatalog} is validated against the live Termux index
+ * so an entry is never offered when its package no longer exists.
  */
 public final class PackageBrowserDialog {
+
+    private static final String PREFS = "larv_ide";
 
     private static final String[] RECOMMENDED = {
         "git", "curl", "wget", "openssh", "make", "cmake", "nano", "zip", "unzip"
@@ -58,7 +60,7 @@ public final class PackageBrowserDialog {
         if (!EmbeddedRuntime.isEmbeddedReady(activity)) {
             new androidx.appcompat.app.AlertDialog.Builder(activity)
                 .setTitle("Linux runtime required")
-                .setMessage("Download the Linux runtime first from Settings → Build, Execution, Deployment.")
+                .setMessage("Download the Linux runtime first from Settings → Linux Environment.")
                 .setPositiveButton("OK", null)
                 .show();
             return;
@@ -71,12 +73,14 @@ public final class PackageBrowserDialog {
         final EmbeddedLinuxBackend backend;
         final TermuxPackageInstaller installer;
         final ExecutorService executor = Executors.newSingleThreadExecutor();
-        final List<TermuxPackageInstaller.Pkg> all = new ArrayList<>();
-        final List<TermuxPackageInstaller.Pkg> visible = new ArrayList<>();
+        final List<PackageCatalog.Entry> visible = new ArrayList<>();
+        final Set<String> available = new HashSet<>();
         final Set<String> installed = new HashSet<>();
         final PackageAdapter adapter = new PackageAdapter();
         TextView status;
         BottomSheetDialog dialog;
+        PackageCatalog.Category category = PackageCatalog.Category.LANGUAGES;
+        String query = "";
         final PackageInstallManager.Listener downloadsListener;
 
         Browser(Activity activity, EmbeddedLinuxBackend backend) {
@@ -85,18 +89,21 @@ public final class PackageBrowserDialog {
             this.installer = new TermuxPackageInstaller(activity, backend);
             this.downloadsListener = () -> {
                 PackageInstallManager manager = PackageInstallManager.get(activity);
+                boolean changed = false;
                 for (PackageInstallManager.Job job : manager.jobs()) {
                     if (job.isRunning()) continue;
                     if (job.getState() == PackageInstallManager.State.SUCCESS) {
                         installed.addAll(job.getPackages());
-                        status.setText(job.getDetail());
-                        filter("");
-                    } else {
-                        status.setText(job.getDetail());
+                        changed = true;
                     }
-                    break;
+                    status.setText(job.getDetail());
                 }
+                if (changed) filter();
             };
+        }
+
+        private SharedPreferences prefs() {
+            return activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE);
         }
 
         void show() {
@@ -112,9 +119,17 @@ public final class PackageBrowserDialog {
             title.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
             root.addView(title);
 
+            TextView subtitle = new TextView(activity);
+            subtitle.setText("Languages, databases, build tools and utilities. "
+                + "Installs continue in the background — see Downloads.");
+            subtitle.setTextSize(11);
+            subtitle.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
+            subtitle.setPadding(0, dp(2), 0, dp(8));
+            root.addView(subtitle);
+
             TextInputLayout searchLayout = new TextInputLayout(activity, null,
                 com.google.android.material.R.attr.textInputStyle);
-            searchLayout.setHint("Search packages");
+            searchLayout.setHint("Search languages, tools, packages");
             searchLayout.setStartIconDrawable(R.drawable.ic_search);
             TextInputEditText search = new TextInputEditText(searchLayout.getContext());
             search.setSingleLine(true);
@@ -122,23 +137,25 @@ public final class PackageBrowserDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             root.addView(searchLayout);
 
-            LinearLayout toolbar = new LinearLayout(activity);
-            toolbar.setOrientation(LinearLayout.HORIZONTAL);
-            toolbar.setGravity(Gravity.CENTER_VERTICAL);
-            toolbar.setPadding(0, dp(6), 0, dp(6));
-            root.addView(toolbar);
+            ChipGroup chips = new ChipGroup(activity);
+            chips.setSingleSelection(true);
+            chips.setSelectionRequired(true);
+            chips.setPadding(0, dp(6), 0, dp(6));
+            root.addView(chips);
+            addChip(chips, "Languages", PackageCatalog.Category.LANGUAGES, true);
+            addChip(chips, "Databases", PackageCatalog.Category.DATABASES, false);
+            addChip(chips, "Build tools", PackageCatalog.Category.BUILD_TOOLS, false);
+            addChip(chips, "Tools", PackageCatalog.Category.TOOLS, false);
 
             MaterialButton toolkit = new MaterialButton(activity, null,
                 com.google.android.material.R.attr.materialButtonOutlinedStyle);
-            toolkit.setText("Recommended toolkit");
+            toolkit.setText("Recommended essentials (git, curl, make, cmake…)");
             toolkit.setTextSize(11);
             toolkit.setAllCaps(false);
-            toolkit.setMinHeight(dp(36));
-            toolkit.setMinimumHeight(dp(36));
-            toolkit.setOnClickListener(v -> installNames(Arrays.asList(RECOMMENDED), toolkit));
-            toolkit.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            toolbar.addView(toolkit);
+            toolkit.setMinHeight(dp(34));
+            toolkit.setMinimumHeight(dp(34));
+            toolkit.setOnClickListener(v -> installRecommended(toolkit));
+            root.addView(toolkit);
 
             RecyclerView list = new RecyclerView(activity);
             list.setLayoutManager(new LinearLayoutManager(activity));
@@ -166,23 +183,41 @@ public final class PackageBrowserDialog {
             search.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
                 @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
-                @Override public void afterTextChanged(Editable s) { filter(s.toString()); }
+                @Override public void afterTextChanged(Editable s) {
+                    query = s == null ? "" : s.toString();
+                    filter();
+                }
             });
             executor.execute(this::load);
+        }
+
+        private void addChip(ChipGroup group, String label, PackageCatalog.Category value,
+                             boolean checked) {
+            Chip chip = new Chip(activity);
+            chip.setText(label);
+            chip.setCheckable(true);
+            chip.setChecked(checked);
+            chip.setTextSize(12);
+            chip.setOnCheckedChangeListener((button, isChecked) -> {
+                if (!isChecked) return;
+                category = value;
+                filter();
+            });
+            group.addView(chip);
         }
 
         private void load() {
             try {
                 Map<String, TermuxPackageInstaller.Pkg> index = TermuxPackageInstaller.parseIndex(
                     PrefixInstaller.downloadString(PrefixInstaller.packagesIndexUrl()));
-                all.clear();
-                all.addAll(index.values());
-                Collections.sort(all, Comparator.comparing(TermuxPackageInstaller.Pkg::getName));
                 installed.clear();
                 installed.addAll(installer.installedPackages());
+                available.clear();
+                available.addAll(index.keySet());
                 activity.runOnUiThread(() -> {
-                    status.setText(all.size() + " packages · " + installed.size() + " installed");
-                    filter("");
+                    filter();
+                    status.setText(visible.size() + " entries · "
+                        + installed.size() + " packages installed");
                 });
             } catch (Exception e) {
                 activity.runOnUiThread(() ->
@@ -190,25 +225,67 @@ public final class PackageBrowserDialog {
             }
         }
 
-        private void filter(String query) {
+        private void filter() {
             visible.clear();
             String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-            for (TermuxPackageInstaller.Pkg pkg : all) {
+            for (PackageCatalog.Entry entry : PackageCatalog.forCategory(category)) {
                 if (q.isEmpty()
-                    || pkg.getName().toLowerCase(Locale.ROOT).contains(q)
-                    || pkg.getDescription().toLowerCase(Locale.ROOT).contains(q)) {
-                    visible.add(pkg);
-                    if (visible.size() >= 120) break; // bound rendering work
+                    || entry.title.toLowerCase(Locale.ROOT).contains(q)
+                    || entry.description.toLowerCase(Locale.ROOT).contains(q)
+                    || entry.packageLabel().toLowerCase(Locale.ROOT).contains(q)) {
+                    visible.add(entry);
+                    if (visible.size() >= 150) break; // bound rendering work
                 }
             }
             adapter.notifyDataSetChanged();
+            if (status != null && !available.isEmpty()) {
+                status.setText(visible.size() + " " + category.label.toLowerCase(Locale.ROOT)
+                    + " · " + installed.size() + " packages installed");
+            }
         }
 
-        private void installNames(List<String> names, MaterialButton source) {
-            PackageInstallManager.get(activity).enqueue(names);
-            status.setText("Added to Downloads · install continues in the background");
+        private boolean isAvailable(PackageCatalog.Entry entry) {
+            if (available.isEmpty()) return true; // index still loading
+            for (String pkg : entry.packages) {
+                if (!available.contains(pkg) && !installed.contains(pkg)) return false;
+            }
+            return true;
+        }
+
+        private boolean isInstalled(PackageCatalog.Entry entry) {
+            if (entry.flagKey != null
+                    && prefs().getBoolean(SetupConfig.installFlag(entry.flagKey), false)) {
+                return true;
+            }
+            for (String pkg : entry.packages) {
+                if (!installed.contains(pkg)) return false;
+            }
+            return true;
+        }
+
+        private boolean isQueued(PackageCatalog.Entry entry) {
+            for (PackageInstallManager.Job job : PackageInstallManager.get(activity).jobs()) {
+                if (job.isRunning() && job.getTitle().equals(entry.title)) return true;
+            }
+            return false;
+        }
+
+        private void installRecommended(MaterialButton source) {
+            source.setEnabled(false);
+            PackageInstallManager.get(activity).enqueue(java.util.Arrays.asList(RECOMMENDED));
+            status.setText("Recommended essentials added to Downloads");
             Toast.makeText(activity, "Installing in background — see Downloads",
                 Toast.LENGTH_SHORT).show();
+        }
+
+        private void install(PackageCatalog.Entry entry, MaterialButton button) {
+            button.setEnabled(false);
+            PackageInstallManager.get(activity).enqueue(entry.title, entry.packages,
+                entry.command, entry.flagKey, entry.verifyBinary);
+            status.setText(entry.title + " added to Downloads");
+            Toast.makeText(activity, "Installing " + entry.title + " in the background",
+                Toast.LENGTH_SHORT).show();
+            adapter.notifyDataSetChanged();
         }
 
         private final class PackageAdapter extends RecyclerView.Adapter<PackageAdapter.Holder> {
@@ -217,7 +294,7 @@ public final class PackageBrowserDialog {
             public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
                 LinearLayout row = new LinearLayout(parent.getContext());
                 row.setOrientation(LinearLayout.VERTICAL);
-                row.setPadding(dp(12), dp(10), dp(12), dp(10));
+                row.setPadding(dp(10), dp(10), dp(10), dp(10));
                 row.setLayoutParams(new RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -248,25 +325,49 @@ public final class PackageBrowserDialog {
                 MaterialButton install = new MaterialButton(parent.getContext(), null,
                     com.google.android.material.R.attr.materialButtonOutlinedStyle);
                 install.setTextSize(11);
-                install.setMinimumHeight(dp(34));
-                install.setMinHeight(dp(34));
+                install.setAllCaps(false);
+                install.setMinimumHeight(dp(32));
+                install.setMinHeight(dp(32));
                 install.setPadding(dp(8), 0, dp(8), 0);
                 row.addView(install);
                 return new Holder(row, name, badge, description, meta, install);
             }
 
             @Override public void onBindViewHolder(@NonNull Holder h, int position) {
-                TermuxPackageInstaller.Pkg pkg = visible.get(position);
-                h.name.setText(pkg.getName());
-                boolean isInstalled = installed.contains(pkg.getName());
-                h.badge.setText(isInstalled ? "installed" : "");
-                h.badge.setTextColor(ContextCompat.getColor(h.itemView.getContext(),
-                    isInstalled ? R.color.success : R.color.text_disabled));
-                h.description.setText(pkg.getDescription());
-                h.meta.setText(pkg.getVersion() + " · " + formatSize(pkg.getSize()));
-                h.install.setText(isInstalled ? "Reinstall" : "Install");
-                h.install.setOnClickListener(v -> installNames(
-                    Collections.singletonList(pkg.getName()), h.install));
+                PackageCatalog.Entry entry = visible.get(position);
+                boolean installedNow = isInstalled(entry);
+                boolean availableNow = isAvailable(entry);
+                boolean queued = isQueued(entry);
+
+                h.name.setText(entry.title);
+                h.description.setText(entry.description);
+                h.meta.setText(entry.category.label + " · " + entry.packageLabel());
+
+                if (!availableNow) {
+                    h.badge.setText("unavailable");
+                    h.badge.setTextColor(ContextCompat.getColor(h.itemView.getContext(),
+                        R.color.text_disabled));
+                    h.install.setText("Not in repository");
+                    h.install.setEnabled(false);
+                } else if (queued) {
+                    h.badge.setText("installing");
+                    h.badge.setTextColor(ContextCompat.getColor(h.itemView.getContext(),
+                        R.color.warning));
+                    h.install.setText("Installing…");
+                    h.install.setEnabled(false);
+                } else if (installedNow) {
+                    h.badge.setText("installed");
+                    h.badge.setTextColor(ContextCompat.getColor(h.itemView.getContext(),
+                        R.color.success));
+                    h.install.setText("Reinstall");
+                    h.install.setEnabled(true);
+                    h.install.setOnClickListener(v -> install(entry, h.install));
+                } else {
+                    h.badge.setText("");
+                    h.install.setText("Install");
+                    h.install.setEnabled(true);
+                    h.install.setOnClickListener(v -> install(entry, h.install));
+                }
             }
 
             @Override public int getItemCount() {
@@ -295,11 +396,5 @@ public final class PackageBrowserDialog {
         private int dp(int value) {
             return Math.round(value * activity.getResources().getDisplayMetrics().density);
         }
-    }
-
-    private static String formatSize(long bytes) {
-        if (bytes <= 0) return "size varies";
-        if (bytes < 1024 * 1024) return Math.round(bytes / 1024.0) + " KB";
-        return String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
     }
 }

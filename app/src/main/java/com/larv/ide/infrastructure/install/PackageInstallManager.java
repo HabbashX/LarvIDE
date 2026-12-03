@@ -302,7 +302,7 @@ public final class PackageInstallManager {
             editor.putBoolean(SetupConfig.toolchainFlag(pkg), true);
         }
         if (job.flagKey != null) {
-            editor.putBoolean(SetupConfig.lspFlag(job.flagKey), true);
+            editor.putBoolean(SetupConfig.installFlag(job.flagKey), true);
         }
         editor.apply();
     }

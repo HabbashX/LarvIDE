@@ -106,10 +106,10 @@ public final class SetupConfig {
     }
 
     /**
-     * Pref key recording an LSP server that was installed by a command (pip or
-     * npm) and therefore has no dpkg entry to inspect.
+     * Pref key recording an item installed by a command (pip, npm, go install)
+     * that therefore has no dpkg entry to inspect.
      */
-    public static String lspFlag(String name) {
-        return "lsp_installed_" + name;
+    public static String installFlag(String name) {
+        return "installed_" + name;
     }
 }
