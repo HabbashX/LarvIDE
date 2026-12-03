@@ -10,6 +10,10 @@
         android:title="Packages..." />
 
     <item
+        android:id="@+id/menu_database"
+        android:title="Database..." />
+
+    <item
         android:id="@+id/menu_about"
         android:title="About" />
 

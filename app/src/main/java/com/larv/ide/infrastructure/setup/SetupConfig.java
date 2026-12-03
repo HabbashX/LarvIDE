@@ -35,7 +35,9 @@ public final class SetupConfig {
         PERL("Perl", "perl",
             "Text processing — runs with perl"),
         LUA("Lua", "lua",
-            "Lightweight scripting — runs with lua");
+            "Lightweight scripting — runs with lua"),
+        SQL("SQL (SQLite / PostgreSQL)", "sqlite",
+            "Database scripts — run against SQLite or PostgreSQL from the Database menu");
 
         public final String title;
         public final String pkg;
@@ -96,6 +98,7 @@ public final class SetupConfig {
             case RUST: return "main.rs";
             case PERL: return "main.pl";
             case LUA: return "main.lua";
+            case SQL: return "main.sql";
             default: return null;
         }
     }

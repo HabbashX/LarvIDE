@@ -254,6 +254,145 @@ final class MainDialogs {
             .show();
     }
 
+    /**
+     * Database settings for the current project: choose SQLite or PostgreSQL,
+     * save the connection, and optionally open a real sqlite3/psql console.
+     */
+    static void showDatabase(MainActivity activity) {
+        if (activity.currentProject == null) {
+            Toast.makeText(activity, "Open a project first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final java.io.File projectRoot = activity.currentProject.getRootDir();
+        com.larv.ide.infrastructure.database.DatabaseConnection current =
+            com.larv.ide.infrastructure.database.DatabaseStore.load(activity.prefs, projectRoot);
+
+        android.widget.LinearLayout root = new android.widget.LinearLayout(activity);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int p = dp(activity, 20);
+        root.setPadding(p, dp(activity, 8), p, dp(activity, 4));
+
+        TextView hint = new TextView(activity);
+        hint.setText("Run .sql files against a local SQLite file or a PostgreSQL server. "
+            + "Clients are installed from Packages → Databases.");
+        hint.setTextSize(12);
+        hint.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
+        hint.setPadding(0, 0, 0, dp(activity, 8));
+        root.addView(hint);
+
+        android.widget.RadioGroup engineGroup = new android.widget.RadioGroup(activity);
+        engineGroup.setOrientation(android.widget.RadioGroup.HORIZONTAL);
+        android.widget.RadioButton sqliteRadio = new android.widget.RadioButton(activity);
+        sqliteRadio.setText("SQLite");
+        sqliteRadio.setId(101);
+        android.widget.RadioButton postgresRadio = new android.widget.RadioButton(activity);
+        postgresRadio.setText("PostgreSQL");
+        postgresRadio.setId(102);
+        engineGroup.addView(sqliteRadio);
+        engineGroup.addView(postgresRadio);
+        boolean postgres = current.engine
+            == com.larv.ide.infrastructure.database.DatabaseConnection.Engine.POSTGRESQL;
+        (postgres ? postgresRadio : sqliteRadio).setChecked(true);
+        root.addView(engineGroup);
+
+        android.widget.LinearLayout sqliteBox = new android.widget.LinearLayout(activity);
+        sqliteBox.setOrientation(android.widget.LinearLayout.VERTICAL);
+        EditText sqlitePath = createIdeInput(activity, "database.db");
+        sqlitePath.setText(current.sqlitePath);
+        sqliteBox.addView(label(activity, "SQLite database file (relative to project)"));
+        sqliteBox.addView(sqlitePath);
+        root.addView(sqliteBox);
+
+        android.widget.LinearLayout pgBox = new android.widget.LinearLayout(activity);
+        pgBox.setOrientation(android.widget.LinearLayout.VERTICAL);
+        EditText host = createIdeInput(activity, "127.0.0.1");
+        host.setText(current.host.isEmpty() ? "127.0.0.1" : current.host);
+        EditText port = createIdeInput(activity, "5432");
+        port.setText(current.port.isEmpty() ? "5432" : current.port);
+        port.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        EditText user = createIdeInput(activity, "postgres");
+        user.setText(current.user);
+        EditText database = createIdeInput(activity, "database");
+        database.setText(current.database);
+        EditText password = createIdeInput(activity, "password (stored locally)");
+        password.setText(current.password);
+        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+            | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        pgBox.addView(label(activity, "Host"));
+        pgBox.addView(host);
+        pgBox.addView(label(activity, "Port"));
+        pgBox.addView(port);
+        pgBox.addView(label(activity, "User"));
+        pgBox.addView(user);
+        pgBox.addView(label(activity, "Database"));
+        pgBox.addView(database);
+        pgBox.addView(label(activity, "Password"));
+        pgBox.addView(password);
+        root.addView(pgBox);
+
+        sqliteBox.setVisibility(postgres ? View.GONE : View.VISIBLE);
+        pgBox.setVisibility(postgres ? View.VISIBLE : View.GONE);
+        engineGroup.setOnCheckedChangeListener((group, id) -> {
+            boolean pg = id == postgresRadio.getId();
+            sqliteBox.setVisibility(pg ? View.GONE : View.VISIBLE);
+            pgBox.setVisibility(pg ? View.VISIBLE : View.GONE);
+        });
+
+        final java.util.function.Supplier<com.larv.ide.infrastructure.database.DatabaseConnection> read =
+            () -> postgresRadio.isChecked()
+                ? com.larv.ide.infrastructure.database.DatabaseConnection.postgres(
+                    host.getText().toString(), port.getText().toString(),
+                    user.getText().toString(), database.getText().toString(),
+                    password.getText().toString())
+                : com.larv.ide.infrastructure.database.DatabaseConnection.sqlite(
+                    sqlitePath.getText().toString());
+
+        android.widget.ScrollView scroller = new android.widget.ScrollView(activity);
+        scroller.addView(root);
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+            .setTitle("Database")
+            .setView(scroller)
+            .setPositiveButton("Save", null)
+            .setNeutralButton("Open console", null)
+            .setNegativeButton("Cancel", null)
+            .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            com.larv.ide.infrastructure.database.DatabaseConnection connection = read.get();
+            String problem = connection.validate();
+            if (problem != null) {
+                Toast.makeText(activity, problem, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            com.larv.ide.infrastructure.database.DatabaseStore.save(
+                activity.prefs, projectRoot, connection);
+            Toast.makeText(activity, "Saved · " + connection.describe(),
+                Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
+        });
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            com.larv.ide.infrastructure.database.DatabaseConnection connection = read.get();
+            String problem = connection.validate();
+            if (problem != null) {
+                Toast.makeText(activity, problem, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            com.larv.ide.infrastructure.database.DatabaseStore.save(
+                activity.prefs, projectRoot, connection);
+            activity.runController.openDatabaseConsole(connection, projectRoot);
+            dialog.dismiss();
+        });
+    }
+
+    private static TextView label(Activity activity, String text) {
+        TextView label = new TextView(activity);
+        label.setText(text);
+        label.setTextSize(11);
+        label.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
+        label.setPadding(0, dp(activity, 8), 0, dp(activity, 2));
+        return label;
+    }
+
     @androidx.annotation.NonNull
     static EditText createIdeInput(Activity activity, String hint) {
         EditText input = new EditText(activity);

@@ -7,6 +7,8 @@ import android.view.View;
 import android.widget.Toast;
 
 import com.larv.ide.infrastructure.build.LarvBuildParser;
+import com.larv.ide.infrastructure.database.DatabaseConnection;
+import com.larv.ide.infrastructure.database.SqlCommands;
 import com.larv.ide.infrastructure.model.Diagnostic;
 import com.larv.ide.infrastructure.model.Project;
 import com.larv.ide.infrastructure.run.RunDispatcher;
@@ -382,5 +384,40 @@ final class RunController {
         activity.bottomWindowVisible = true;
         activity.bottomToolWindow.setVisibility(View.VISIBLE);
         activity.bottomResizer.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Open a real {@code sqlite3}/{@code psql} console in the Run terminal for
+     * the given connection. The password (PostgreSQL) is written to a local
+     * pgpass file, never placed on the command line.
+     */
+    void openDatabaseConsole(DatabaseConnection connection, File projectRoot) {
+        if (connection == null || projectRoot == null) return;
+        if (compiling) {
+            Toast.makeText(activity, "Wait for the current run to finish",
+                Toast.LENGTH_SHORT).show();
+            return;
+        }
+        com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend backend =
+            activity.embeddedBackend;
+        if (backend == null || !backend.isAvailable()) {
+            activity.showEmbeddedSetupDialog();
+            return;
+        }
+        SqlCommands.writePgpass(connection, projectRoot);
+        final List<String> command = SqlCommands.console(connection, projectRoot);
+        Toast.makeText(activity, "Opening " + connection.describe(), Toast.LENGTH_SHORT).show();
+        activity.compilerExecutor.execute(() -> {
+            try {
+                Process proc = backend.openCommandProcess(
+                    new com.larv.ide.infrastructure.run.backend.ExecRequest(
+                        command, projectRoot.getAbsolutePath(), true));
+                attachExternalProcess(proc, "$ " + connection.describe() + "\n", null);
+            } catch (Exception e) {
+                activity.runOnUiThread(() -> Toast.makeText(activity,
+                    "Could not open database console: " + e.getMessage(),
+                    Toast.LENGTH_LONG).show());
+            }
+        });
     }
 }

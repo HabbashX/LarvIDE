@@ -14,6 +14,7 @@ public class ProjectRecognizer {
     public static final String HTML = "HTML";
     public static final String CSS = "CSS";
     public static final String CPP = "C/C++";
+    public static final String SQL = "SQL";
 
     public static class Detection {
         public final List<String> languages = new ArrayList<>();
@@ -28,6 +29,7 @@ public class ProjectRecognizer {
         if (endsWithIgnoreCase(name, ".js")) return JAVASCRIPT;
         if (endsWithIgnoreCase(name, ".html") || endsWithIgnoreCase(name, ".htm")) return HTML;
         if (endsWithIgnoreCase(name, ".css")) return CSS;
+        if (endsWithIgnoreCase(name, ".sql")) return SQL;
         if (endsWithIgnoreCase(name, ".c")) return CPP;
         if (endsWithIgnoreCase(name, ".cpp") || endsWithIgnoreCase(name, ".cc")
             || endsWithIgnoreCase(name, ".h") || endsWithIgnoreCase(name, ".hpp")) return CPP;
@@ -94,7 +96,8 @@ public class ProjectRecognizer {
     }
 
     private static String findEntry(File root) {
-        String[] candidates = {"Main.java", "main.py", "index.js", "index.html", "index.htm"};
+        String[] candidates = {"Main.java", "main.py", "index.js", "main.sql",
+            "index.html", "index.htm"};
         for (String c : candidates) {
             File f = new File(root, c);
             if (f.exists()) return f.getAbsolutePath();

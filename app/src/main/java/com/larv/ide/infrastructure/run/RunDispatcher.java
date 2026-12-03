@@ -5,6 +5,9 @@ import android.content.SharedPreferences;
 import androidx.annotation.Nullable;
 
 import com.larv.ide.infrastructure.build.LarvBuildParser;
+import com.larv.ide.infrastructure.database.DatabaseConnection;
+import com.larv.ide.infrastructure.database.DatabaseStore;
+import com.larv.ide.infrastructure.database.SqlCommands;
 import com.larv.ide.infrastructure.model.Project;
 import com.larv.ide.infrastructure.project.ProjectRecognizer;
 import com.larv.ide.infrastructure.run.backend.ExecRequest;
@@ -89,7 +92,7 @@ public class RunDispatcher {
             String activeName = activePath == null || activePath.isEmpty()
                 ? null : new File(activePath).getName();
             host.toast(activeName == null
-                ? "Open a runnable file first (.java, .py, .js, .c, .cpp)"
+                ? "Open a runnable file first (.java, .py, .js, .c, .cpp, .sql)"
                 : activeName + " is not a runnable file type");
             host.setStatus(activeName == null ? "No runnable file"
                 : activeName + " · not runnable");
@@ -232,6 +235,7 @@ public class RunDispatcher {
             case "html": return ProjectRecognizer.HTML;
             case "css": return ProjectRecognizer.CSS;
             case "c": case "cpp": case "c++": return ProjectRecognizer.CPP;
+            case "sql": return ProjectRecognizer.SQL;
             default: return null;
         }
     }
@@ -320,6 +324,13 @@ public class RunDispatcher {
         }
         if (ProjectRecognizer.JAVASCRIPT.equals(language)) {
             return buildScriptCommand("node", entryName, runArgs);
+        }
+        if (ProjectRecognizer.SQL.equals(language)) {
+            Project project = host.currentProject();
+            File root = project != null ? project.getRootDir() : workdir;
+            DatabaseConnection connection = DatabaseStore.load(host.prefs(), root);
+            SqlCommands.writePgpass(connection, root);
+            return SqlCommands.runFile(connection, root, entryFile);
         }
         throw new IllegalArgumentException(language + " isn't runnable");
     }

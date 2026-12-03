@@ -1606,6 +1606,10 @@ public class MainActivity extends AppCompatActivity
         com.larv.ide.ui.dialog.PackageBrowserDialog.show(this, embeddedBackend);
     }
 
+    void showDatabaseDialog() {
+        MainDialogs.showDatabase(this);
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();

@@ -304,6 +304,16 @@ public class ProjectManager {
         if (lower.endsWith(".xml")) {
             return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<root>\n    \n</root>\n";
         }
+        if (lower.endsWith(".sql")) {
+            return "-- Larv Code SQL script\n"
+                + "-- Run: Database menu (SQLite file or PostgreSQL connection)\n\n"
+                + "CREATE TABLE IF NOT EXISTS notes (\n"
+                + "    id INTEGER PRIMARY KEY,\n"
+                + "    title TEXT NOT NULL\n"
+                + ");\n\n"
+                + "INSERT INTO notes (title) VALUES ('Hello from Larv Code!');\n\n"
+                + "SELECT * FROM notes;\n";
+        }
         return "";
     }
 

@@ -118,6 +118,9 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_packages) {
             activity.showPackageBrowser();
             return true;
+        } else if (itemId == R.id.menu_database) {
+            activity.showDatabaseDialog();
+            return true;
         } else if (itemId == R.id.menu_about) {
             activity.showAboutDialog();
             return true;

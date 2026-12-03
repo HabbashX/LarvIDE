@@ -73,6 +73,8 @@ public final class RunEligibility {
             } else if (ProjectRecognizer.HTML.equals(language)
                 || ProjectRecognizer.CSS.equals(language)) {
                 tail = "preview";
+            } else if (ProjectRecognizer.SQL.equals(language)) {
+                tail = "run with sqlite3 / psql";
             } else if (mainClass != null) {
                 tail = "main ✓ · " + mainClass;
             } else {
