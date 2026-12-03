@@ -87,41 +87,62 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent">
 
-                    <!-- Project Toolbar -->
-                    <HorizontalScrollView
+                    <!-- Project Toolbar: IntelliJ-style title row + compact icon row -->
+                    <LinearLayout
                         android:id="@+id/projectToolbar"
                         android:layout_width="0dp"
-                        android:layout_height="32dp"
-                        android:fillViewport="true"
-                        android:scrollbars="none"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
                         android:background="@null"
                         app:layout_constraintTop_toTopOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintEnd_toEndOf="parent">
 
                         <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
+                            android:layout_width="match_parent"
+                            android:layout_height="26dp"
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
-                            android:paddingHorizontal="6dp">
+                            android:paddingStart="8dp"
+                            android:paddingEnd="2dp">
 
                             <TextView
                                 android:id="@+id/projectTitle"
-                                android:layout_width="wrap_content"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
+                                android:layout_weight="1"
                                 android:ellipsize="end"
                                 android:maxLines="1"
                                 android:text="@string/project"
                                 android:textColor="@color/text_primary"
                                 android:textSize="12sp"
-                                android:textStyle="bold"
-                                android:layout_marginEnd="8dp" />
+                                android:textStyle="bold" />
+
+                            <ImageButton
+                                android:id="@+id/btnCloseProjectWindow"
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
+                                android:padding="4dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="Close project panel"
+                                android:src="@drawable/ic_close"
+                                app:tint="@color/text_secondary"
+                                android:scaleType="centerInside" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="2dp">
 
                             <ImageButton
                                 android:id="@+id/btnNewFile"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
+                                android:layout_width="23dp"
+                                android:layout_height="23dp"
+                                android:padding="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
                                 android:contentDescription="@string/new_file"
                                 android:src="@drawable/ic_new_file"
@@ -130,9 +151,10 @@
 
                             <ImageButton
                                 android:id="@+id/btnNewFolder"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
-                                android:layout_marginStart="4dp"
+                                android:layout_width="23dp"
+                                android:layout_height="23dp"
+                                android:layout_marginStart="2dp"
+                                android:padding="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
                                 android:contentDescription="@string/new_folder"
                                 android:src="@drawable/ic_new_folder"
@@ -141,9 +163,10 @@
 
                             <ImageButton
                                 android:id="@+id/btnRefreshProject"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
-                                android:layout_marginStart="4dp"
+                                android:layout_width="23dp"
+                                android:layout_height="23dp"
+                                android:layout_marginStart="2dp"
+                                android:padding="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
                                 android:contentDescription="Refresh"
                                 android:src="@drawable/ic_refresh"
@@ -152,9 +175,10 @@
 
                             <ImageButton
                                 android:id="@+id/btnCollapseAll"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
-                                android:layout_marginStart="4dp"
+                                android:layout_width="23dp"
+                                android:layout_height="23dp"
+                                android:layout_marginStart="2dp"
+                                android:padding="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
                                 android:contentDescription="Collapse All"
                                 android:src="@drawable/ic_collapse_all"
@@ -163,8 +187,10 @@
 
                             <ImageButton
                                 android:id="@+id/btnProjectSearch"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
+                                android:layout_width="23dp"
+                                android:layout_height="23dp"
+                                android:layout_marginStart="2dp"
+                                android:padding="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
                                 android:contentDescription="Search files"
                                 android:src="@drawable/ic_search"
@@ -173,9 +199,10 @@
 
                             <ImageButton
                                 android:id="@+id/btnProjectSort"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
+                                android:layout_width="23dp"
+                                android:layout_height="23dp"
                                 android:layout_marginStart="2dp"
+                                android:padding="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
                                 android:contentDescription="Sort files"
                                 android:src="@drawable/ic_sort"
@@ -184,27 +211,17 @@
 
                             <ImageButton
                                 android:id="@+id/btnLocateFile"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
+                                android:layout_width="23dp"
+                                android:layout_height="23dp"
                                 android:layout_marginStart="2dp"
+                                android:padding="4dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
                                 android:contentDescription="Locate current file"
                                 android:src="@drawable/ic_locate"
                                 app:tint="@color/text_secondary"
                                 android:scaleType="centerInside" />
-
-                            <ImageButton
-                                android:id="@+id/btnCloseProjectWindow"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
-                                android:layout_marginStart="4dp"
-                                android:background="?attr/selectableItemBackgroundBorderless"
-                                android:contentDescription="Close project panel"
-                                android:src="@drawable/ic_close"
-                                app:tint="@color/text_secondary"
-                                android:scaleType="centerInside" />
                         </LinearLayout>
-                    </HorizontalScrollView>
+                    </LinearLayout>
 
                     <!-- Project search (toggle from the toolbar) -->
                     <LinearLayout

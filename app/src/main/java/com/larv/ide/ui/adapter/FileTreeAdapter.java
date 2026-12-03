@@ -384,6 +384,9 @@ public class FileTreeAdapter extends RecyclerView.Adapter<FileTreeAdapter.FileVi
             boolean directory = node.getType() == FileNode.Type.DIRECTORY;
             chevron.setVisibility(directory ? View.VISIBLE : View.INVISIBLE);
             chevron.setRotation(directory && node.isExpanded() ? 90f : 0f);
+            // IntelliJ shows row actions only for the focused row, keeping the
+            // tree visually quiet.
+            more.setVisibility(node.getPath().equals(selected) ? View.VISIBLE : View.GONE);
             applyIcon(icon, node, directory);
             name.setText(highlight(node.getName(), query));
         }
@@ -400,9 +403,13 @@ public class FileTreeAdapter extends RecyclerView.Adapter<FileTreeAdapter.FileVi
         int res = R.drawable.ic_file;
         int color = R.color.text_secondary;
         if (lower.endsWith(".java")) { res = R.drawable.ic_java; color = R.color.ide_accent; }
+        else if (lower.endsWith(".kt") || lower.endsWith(".kts")) {
+            res = R.drawable.ic_java; color = R.color.warning;
+        }
         else if (lower.endsWith(".py")) { res = R.drawable.ic_lang_python; color = R.color.success; }
         else if (lower.endsWith(".js") || lower.endsWith(".jsx")
-            || lower.endsWith(".ts") || lower.endsWith(".tsx")) {
+            || lower.endsWith(".ts") || lower.endsWith(".tsx")
+            || lower.endsWith(".html") || lower.endsWith(".css")) {
             res = R.drawable.ic_lang_javascript; color = R.color.warning;
         }
         else if (lower.endsWith(".c") || lower.endsWith(".cc")

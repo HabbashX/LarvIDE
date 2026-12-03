@@ -2,6 +2,7 @@ package com.larv.ide.ui.view;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.widget.LinearLayout;
@@ -27,8 +28,11 @@ public class FileTreeItemView extends LinearLayout {
         guidePaint.setStyle(Paint.Style.STROKE);
         guidePaint.setStrokeWidth(1f);
         guidePaint.setColor(ContextCompat.getColor(context, R.color.divider));
-        guidePaint.setAlpha(120);
-        indentPx = Math.round(10 * getResources().getDisplayMetrics().density);
+        guidePaint.setAlpha(140);
+        float density = getResources().getDisplayMetrics().density;
+        guidePaint.setPathEffect(new DashPathEffect(
+            new float[]{2f * density, 2f * density}, 0));
+        indentPx = Math.round(12 * density);
     }
 
     @Override
@@ -52,7 +56,7 @@ public class FileTreeItemView extends LinearLayout {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        int chevronCenter = basePaddingLeft + Math.round(5.5f * getResources().getDisplayMetrics().density);
+        int chevronCenter = basePaddingLeft + Math.round(5f * getResources().getDisplayMetrics().density);
         for (int level = 0; level < depth; level++) {
             float x = chevronCenter + level * indentPx;
             canvas.drawLine(x, 0, x, getHeight(), guidePaint);
