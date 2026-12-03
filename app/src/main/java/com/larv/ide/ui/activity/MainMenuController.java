@@ -112,56 +112,6 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_open_terminal) {
             activity.runController.openEmbeddedTerminal();
             return true;
-        } else if (itemId == R.id.menu_languages) {
-            com.larv.ide.ui.dialog.LanguagesDialog.show(activity,
-                activity.currentProject != null
-                    ? activity.currentProject.getRootDir() : activity.getFilesDir(),
-                (pkg) -> {
-                    if (activity.embeddedBackend == null
-                            || !activity.embeddedBackend.isAvailable()) {
-                        Toast.makeText(activity,
-                            "Linux runtime not ready - download it first",
-                            Toast.LENGTH_LONG).show();
-                        activity.showEmbeddedSetupDialog();
-                        return;
-                    }
-                    try {
-                        RunDispatcher.RunStreams rs = activity.runController.openRunTerminal(
-                            "Installing " + pkg + " - watch the Run tab");
-                        activity.runController.writeTerm(rs.programOut(),
-                            "$ install " + pkg + " (direct .deb download)\n");
-                        activity.compilerExecutor.execute(() -> {
-                            int exitCode = -1;
-                            try {
-                                // Download straight from the Termux repo and use
-                                // dpkg: apt's https method crashes on some MIUI
-                                // devices, so "pkg install" cannot be trusted.
-                                exitCode = new com.larv.ide.infrastructure.run.backend.embedded.TermuxPackageInstaller(
-                                    activity, activity.embeddedBackend)
-                                    .install(java.util.Arrays.asList(pkg), line ->
-                                        activity.runController.writeTerm(rs.programOut(), line));
-                            } catch (Exception e) {
-                                activity.runController.writeTerm(rs.programOut(),
-                                    "Install failed: " + e.getMessage() + "\n");
-                            }
-                            if (exitCode == 0) {
-                                activity.prefs.edit().putBoolean(
-                                    com.larv.ide.infrastructure.setup.SetupConfig.toolchainFlag(
-                                        pkg), true).apply();
-                            }
-                            activity.runController.writeTerm(rs.programOut(),
-                                "\nInstall finished (exit " + exitCode + ")\n");
-                            activity.runController.closeTermStreams(
-                                rs.programOut(), rs.stdinOut());
-                        });
-                        Toast.makeText(activity, "Installing " + pkg + " - watch the Run tab",
-                            Toast.LENGTH_LONG).show();
-                    } catch (Exception ex) {
-                        Toast.makeText(activity, "Linux runtime not ready",
-                            Toast.LENGTH_LONG).show();
-                    }
-                });
-            return true;
         } else if (itemId == R.id.menu_settings) {
             activity.showSettingsDialog();
             return true;

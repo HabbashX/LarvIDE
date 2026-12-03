@@ -171,7 +171,7 @@ public class ProjectManager {
                     if (isCppFileName(entryName) && !cppEnabled) {
                         if (callback != null) {
                             callback.onError("C/C++ needs the Linux runtime — "
-                                + "download it from Languages & Runtimes first");
+                                + "download it from Settings → Linux Environment first");
                         }
                         return;
                     }
@@ -230,7 +230,7 @@ public class ProjectManager {
 
             if (isCppFileName(fileName) && !cppEnabled) {
                 if (callback != null) callback.onError(
-                    "C/C++ needs the Linux runtime — download it from Languages & Runtimes first");
+                    "C/C++ needs the Linux runtime — download it from Settings → Linux Environment first");
                 return;
             }
             // Create exactly what the user typed — never force an extension.

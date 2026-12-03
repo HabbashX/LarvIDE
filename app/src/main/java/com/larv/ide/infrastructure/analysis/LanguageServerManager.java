@@ -50,9 +50,9 @@ public final class LanguageServerManager {
     };
     public static final String[] PACKAGES = {
         "Eclipse JDT Language Server — manual install (not packaged by Termux)",
-        "python-lsp-server — install from Language toolchains (pip)",
+        "python-lsp-server — install from Packages (pip)",
         "clang — bundles clangd",
-        "typescript-language-server — install from Language toolchains (npm)"
+        "typescript-language-server — install from Packages (npm)"
     };
     public static final String[] TITLES = {"Java", "Python", "C/C++", "TypeScript / JavaScript"};
 

@@ -85,7 +85,7 @@ public class TerminalFragment extends Fragment {
             terminalContainer.setVisibility(View.GONE);
             emptyView.setVisibility(View.VISIBLE);
             emptyView.setText("Linux runtime not installed.\\n\\n"
-                + "Download it from Languages & Toolchains (or the setup wizard) "
+                + "Download it from Settings → Linux Environment "
                 + "to open a real Linux terminal.");
             return;
         }

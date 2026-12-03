@@ -56,7 +56,7 @@ public class EmbeddedLinuxSession {
                 Log.e(TAG, "Fallback shell failed", io);
                 s = new TermSession(false);
                 s.setTermIn(new java.io.ByteArrayInputStream(
-                    ("Shell unavailable. Download the Linux runtime from Languages & Runtimes.\n")
+                    ("Shell unavailable. Download the Linux runtime from Settings → Linux Environment.\n")
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
                 session = s;
                 embedded = false;

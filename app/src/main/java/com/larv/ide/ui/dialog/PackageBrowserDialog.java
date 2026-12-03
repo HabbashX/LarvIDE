@@ -136,23 +136,9 @@ public final class PackageBrowserDialog {
             toolkit.setMinHeight(dp(36));
             toolkit.setMinimumHeight(dp(36));
             toolkit.setOnClickListener(v -> installNames(Arrays.asList(RECOMMENDED), toolkit));
-            LinearLayout.LayoutParams toolkitLp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            toolkitLp.rightMargin = dp(8);
-            toolkit.setLayoutParams(toolkitLp);
+            toolkit.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             toolbar.addView(toolkit);
-
-            MaterialButton languages = new MaterialButton(activity, null,
-                com.google.android.material.R.attr.materialButtonOutlinedStyle);
-            languages.setText("Language toolchains");
-            languages.setTextSize(11);
-            languages.setAllCaps(false);
-            languages.setMinHeight(dp(36));
-            languages.setMinimumHeight(dp(36));
-            languages.setOnClickListener(v -> LanguagePackagesDialog.show(activity, backend));
-            languages.setLayoutParams(new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            toolbar.addView(languages);
 
             RecyclerView list = new RecyclerView(activity);
             list.setLayoutManager(new LinearLayoutManager(activity));

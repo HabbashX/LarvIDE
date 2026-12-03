@@ -6,10 +6,6 @@
         android:title="Settings..." />
 
     <item
-        android:id="@+id/menu_languages"
-        android:title="Languages &amp; Runtimes" />
-
-    <item
         android:id="@+id/menu_packages"
         android:title="Packages..." />
 

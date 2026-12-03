@@ -39,7 +39,7 @@ final class MainDialogs {
             + "3. Run only works for runnable files with a real entry point:\n"
             + "   Java needs static void main(String[]), C/C++ needs int main().\n"
             + "4. Python/JavaScript scripts run directly; HTML/CSS open the preview.\n"
-            + "5. Install toolchains from Languages & Runtimes (nothing is bundled).\n"
+            + "5. Install languages, databases and build tools from Packages (nothing is bundled).\n"
             + "6. Open a real Linux terminal from Build - Open Terminal.\n"
             + "7. Use Search - Search in Project to find text across files.\n"
             + "8. Sessions (tabs, cursors, unsaved buffers) are restored automatically.\n");
