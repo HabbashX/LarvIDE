@@ -87,7 +87,8 @@ public final class DatabaseConnection {
         if (engine == Engine.SQLITE) {
             return sqlitePathOrDefault().isEmpty() ? "Choose a SQLite database file" : null;
         }
-        if (host.isEmpty()) return "PostgreSQL host is required";
+        // Host and port have safe defaults (127.0.0.1:5432), so only a
+        // malformed port is rejected here.
         try {
             int p = Integer.parseInt(portOrDefault());
             if (p <= 0 || p > 65535) return "Port must be between 1 and 65535";
