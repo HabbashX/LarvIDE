@@ -27,8 +27,8 @@ public class FileTreeItemView extends LinearLayout {
         setWillNotDraw(false);
         guidePaint.setStyle(Paint.Style.STROKE);
         guidePaint.setStrokeWidth(1f);
-        guidePaint.setColor(ContextCompat.getColor(context, R.color.divider));
-        guidePaint.setAlpha(140);
+        guidePaint.setColor(ContextCompat.getColor(context, R.color.tree_guide));
+        guidePaint.setAlpha(255);
         float density = getResources().getDisplayMetrics().density;
         guidePaint.setPathEffect(new DashPathEffect(
             new float[]{2f * density, 2f * density}, 0));

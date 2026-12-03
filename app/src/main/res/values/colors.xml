@@ -38,6 +38,7 @@
     <color name="resizer">#2B2D30</color>
     <color name="selection">#2B2D30</color>
     <color name="settings_selection">#2E436E</color>
+    <color name="tree_guide">#34373C</color>
     <color name="hover">#2B2D30</color>
 
     <!-- Editor Colors -->
