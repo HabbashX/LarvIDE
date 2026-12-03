@@ -19,6 +19,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.larv.ide.R;
 import com.larv.ide.infrastructure.analysis.LanguageServerManager;
+import com.larv.ide.infrastructure.install.PackageInstallManager;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend;
 import com.larv.ide.infrastructure.run.backend.embedded.TermuxPackageInstaller;
 
@@ -89,10 +90,25 @@ public final class LanguagePackagesDialog {
         final Map<String, MaterialButton> buttons = new HashMap<>();
         BottomSheetDialog dialog;
         TextView status;
+        final PackageInstallManager.Listener downloadsListener;
 
         Sheet(Activity activity, EmbeddedLinuxBackend backend) {
             this.activity = activity;
             this.installer = new TermuxPackageInstaller(activity, backend);
+            this.downloadsListener = () -> {
+                PackageInstallManager manager = PackageInstallManager.get(activity);
+                for (PackageInstallManager.Job job : manager.jobs()) {
+                    if (job.isRunning()) continue;
+                    if (job.getState() == PackageInstallManager.State.SUCCESS) {
+                        for (String pkg : job.getPackages()) {
+                            installed.add(pkg);
+                            refresh(pkg, "runtime");
+                            refresh(pkg, "lsp");
+                        }
+                    }
+                    status.setText(job.getDetail());
+                }
+            };
         }
 
         void show() {
@@ -145,7 +161,10 @@ public final class LanguagePackagesDialog {
 
             dialog = new BottomSheetDialog(activity);
             dialog.setContentView(root);
-            dialog.setOnDismissListener(d -> executor.shutdownNow());
+            dialog.setOnDismissListener(d -> {
+                PackageInstallManager.get(activity).removeListener(downloadsListener);
+                executor.shutdownNow();
+            });
             dialog.setOnShowListener(d -> {
                 View sheet = dialog.findViewById(
                     com.google.android.material.R.id.design_bottom_sheet);
@@ -159,6 +178,7 @@ public final class LanguagePackagesDialog {
                 scroller.post(() -> scroller.scrollTo(0, 0));
             });
             dialog.show();
+            PackageInstallManager.get(activity).addListener(downloadsListener);
 
             executor.execute(() -> {
                 Set<String> found = new HashSet<>();
@@ -278,34 +298,10 @@ public final class LanguagePackagesDialog {
 
         private void install(String pkg, String slot, MaterialButton button, TextView state) {
             button.setEnabled(false);
-            state.setText("Installing…");
+            state.setText("Added to Downloads");
             state.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
-            executor.execute(() -> {
-                int exit = -1;
-                try {
-                    exit = installer.install(Collections.singletonList(pkg), line ->
-                        activity.runOnUiThread(() -> state.setText(line.trim())));
-                } catch (Exception e) {
-                    String message = e.getMessage();
-                    activity.runOnUiThread(() -> {
-                        button.setEnabled(true);
-                        state.setText("Failed: " + message);
-                    });
-                    return;
-                }
-                final int result = exit;
-                activity.runOnUiThread(() -> {
-                    if (result == 0) {
-                        installed.add(pkg);
-                        refresh(pkg, slot);
-                        status.setText(pkg + " installed");
-                    } else {
-                        button.setEnabled(true);
-                        state.setText("Failed (exit " + result + ")");
-                        state.setTextColor(ContextCompat.getColor(activity, R.color.error));
-                    }
-                });
-            });
+            PackageInstallManager.get(activity).enqueue(Collections.singletonList(pkg));
+            status.setText("Installing " + pkg + " in the background — see Downloads");
         }
 
         private void disableAllServers() {

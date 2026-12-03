@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -21,6 +22,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.larv.ide.R;
+import com.larv.ide.infrastructure.install.PackageInstallManager;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime;
 import com.larv.ide.infrastructure.run.backend.embedded.PrefixInstaller;
@@ -75,11 +77,26 @@ public final class PackageBrowserDialog {
         final PackageAdapter adapter = new PackageAdapter();
         TextView status;
         BottomSheetDialog dialog;
+        final PackageInstallManager.Listener downloadsListener;
 
         Browser(Activity activity, EmbeddedLinuxBackend backend) {
             this.activity = activity;
             this.backend = backend;
             this.installer = new TermuxPackageInstaller(activity, backend);
+            this.downloadsListener = () -> {
+                PackageInstallManager manager = PackageInstallManager.get(activity);
+                for (PackageInstallManager.Job job : manager.jobs()) {
+                    if (job.isRunning()) continue;
+                    if (job.getState() == PackageInstallManager.State.SUCCESS) {
+                        installed.addAll(job.getPackages());
+                        status.setText(job.getDetail());
+                        filter("");
+                    } else {
+                        status.setText(job.getDetail());
+                    }
+                    break;
+                }
+            };
         }
 
         void show() {
@@ -153,8 +170,12 @@ public final class PackageBrowserDialog {
 
             dialog = new BottomSheetDialog(activity);
             dialog.setContentView(root);
-            dialog.setOnDismissListener(d -> executor.shutdownNow());
+            dialog.setOnDismissListener(d -> {
+                PackageInstallManager.get(activity).removeListener(downloadsListener);
+                executor.shutdownNow();
+            });
             dialog.show();
+            PackageInstallManager.get(activity).addListener(downloadsListener);
 
             search.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -198,29 +219,10 @@ public final class PackageBrowserDialog {
         }
 
         private void installNames(List<String> names, MaterialButton source) {
-            source.setEnabled(false);
-            status.setText("Installing " + names.size() + " package(s)…");
-            executor.execute(() -> {
-                try {
-                    int exit = installer.install(names, line ->
-                        activity.runOnUiThread(() -> status.setText(line.trim())));
-                    activity.runOnUiThread(() -> {
-                        source.setEnabled(true);
-                        if (exit == 0) {
-                            installed.addAll(names);
-                            status.setText("Installed successfully.");
-                            filter("");
-                        } else {
-                            status.setText("Install finished with errors (exit " + exit + ")");
-                        }
-                    });
-                } catch (Exception e) {
-                    activity.runOnUiThread(() -> {
-                        source.setEnabled(true);
-                        status.setText("Install failed: " + e.getMessage());
-                    });
-                }
-            });
+            PackageInstallManager.get(activity).enqueue(names);
+            status.setText("Added to Downloads · install continues in the background");
+            Toast.makeText(activity, "Installing in background — see Downloads",
+                Toast.LENGTH_SHORT).show();
         }
 
         private final class PackageAdapter extends RecyclerView.Adapter<PackageAdapter.Holder> {

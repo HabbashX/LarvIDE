@@ -35,6 +35,11 @@ public final class TermuxPackageInstaller {
         void onLog(String line);
     }
 
+    /** Structured progress for the Downloads panel (percent 0..100). */
+    public interface Progress {
+        void onProgress(int percent, String label);
+    }
+
     private final Context appContext;
     private final EmbeddedLinuxBackend backend;
 
@@ -45,6 +50,13 @@ public final class TermuxPackageInstaller {
 
     /** @return dpkg's exit code (0 on success). */
     public int install(List<String> packageNames, Listener listener) throws Exception {
+        return install(packageNames, listener, null);
+    }
+
+    /** @return dpkg's exit code (0 on success). */
+    public int install(List<String> packageNames, Listener listener, Progress progress)
+        throws Exception {
+        report(progress, 1, "Preparing…");
         log(listener, "Fetching Termux package index…");
         String index = PrefixInstaller.downloadString(PrefixInstaller.packagesIndexUrl());
         Map<String, Pkg> available = parseIndex(index);
@@ -73,20 +85,46 @@ public final class TermuxPackageInstaller {
             throw new Exception("Cannot create " + debDir.getAbsolutePath());
         }
         List<String> guestPaths = new ArrayList<>();
-        for (Pkg pkg : plan) {
+        List<Pkg> packages = new ArrayList<>(plan);
+        long totalBytes = 0;
+        for (Pkg pkg : packages) totalBytes += Math.max(0, pkg.size);
+        final boolean byteWeights = totalBytes > 0;
+        long completedBytes = 0;
+        for (int i = 0; i < packages.size(); i++) {
+            Pkg pkg = packages.get(i);
             String fileName = baseName(pkg.filename);
             File local = new File(debDir, fileName);
+            final int packageIndex = i;
+            final int count = packages.size();
+            final long baseBytes = completedBytes;
+            final long phaseBytes = totalBytes;
+            final String label = "Downloading " + pkg.name + " (" + (i + 1)
+                + "/" + count + ")…";
             if (!local.isFile() || local.length() == 0) {
-                log(listener, "Downloading " + pkg.name + " (" + pkg.version + ")…");
+                log(listener, label);
                 PrefixInstaller.downloadToFile(
-                    PrefixInstaller.repoBase() + pkg.filename.replaceFirst("^/+", ""), local);
+                    PrefixInstaller.repoBase() + pkg.filename.replaceFirst("^/+", ""), local,
+                    (downloaded, total) -> {
+                        int percent;
+                        if (byteWeights) {
+                            percent = 2 + (int) (((baseBytes + downloaded) * 73)
+                                / Math.max(1, phaseBytes));
+                        } else {
+                            double fraction = total > 0
+                                ? (double) downloaded / total : 0.0;
+                            percent = 2 + (int) ((packageIndex + fraction) * 73 / count);
+                        }
+                        report(progress, Math.min(75, percent), label);
+                    });
             } else {
                 log(listener, "Cached " + fileName);
             }
             // The app cache dir is mounted as /tmp inside proot.
             guestPaths.add("/tmp/debs/" + fileName);
+            completedBytes += Math.max(Math.max(0, pkg.size), local.length());
         }
 
+        report(progress, 76, "Installing " + plan.size() + " package(s)…");
         StringBuilder script = new StringBuilder("dpkg -i");
         for (String path : guestPaths) script.append(" '").append(path).append('\'');
         log(listener, "Installing " + plan.size() + " package(s) with dpkg…");
@@ -117,7 +155,16 @@ public final class TermuxPackageInstaller {
             if (configure == 0) exit = 0;
         }
         Log.d(TAG, "install(" + packageNames + ") -> " + exit);
+        if (exit == 0) {
+            report(progress, 100, "Installed");
+        } else {
+            report(progress, 0, "Finished with errors");
+        }
         return exit;
+    }
+
+    private static void report(Progress progress, int percent, String label) {
+        if (progress != null) progress.onProgress(percent, label);
     }
 
     /** Recursively add dependencies before their dependants (post-order). */

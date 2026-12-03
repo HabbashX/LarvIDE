@@ -43,6 +43,7 @@ import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
 import com.larv.ide.infrastructure.completion.ProjectIndexer;
+import com.larv.ide.infrastructure.install.PackageInstallManager;
 import com.larv.ide.infrastructure.model.FileNode;
 
 import com.larv.ide.infrastructure.model.OpenFile;
@@ -534,7 +535,7 @@ public class MainActivity extends AppCompatActivity
         bottomPanelAdapter = new BottomPanelAdapter(this);
         bottomPanelAdapter.getStructureFragment().setListener(this::goToLineInEditor);
         bottomViewPager.setAdapter(bottomPanelAdapter);
-        bottomViewPager.setOffscreenPageLimit(5);
+        bottomViewPager.setOffscreenPageLimit(6);
 
         new TabLayoutMediator(bottomTabLayout, bottomViewPager, (tab, position) -> {
             String title;
@@ -543,6 +544,7 @@ public class MainActivity extends AppCompatActivity
                 case 2: title = "Preview"; break;
                 case 3: title = "Terminal"; break;
                 case 4: title = "Structure"; break;
+                case 5: title = "Downloads"; break;
                 default: title = getString(R.string.run_code); break;
             }
             tab.setText(title);
@@ -557,6 +559,9 @@ public class MainActivity extends AppCompatActivity
 
         embeddedBackend = new com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend(
             getApplicationContext());
+        PackageInstallManager.get(getApplicationContext()).setBackend(embeddedBackend);
+        PackageInstallManager.get(getApplicationContext()).setJobStartedListener(job ->
+            runOnUiThread(this::showDownloads));
         runController = new RunController(this);
         runController.setEmbeddedBackend(embeddedBackend);
         ProjectManager.setCppEnabled(
@@ -1459,6 +1464,15 @@ public class MainActivity extends AppCompatActivity
         bottomResizer.setVisibility(bottomWindowVisible ? View.VISIBLE : View.GONE);
     }
 
+    /** Reveal the Downloads tab when an install starts in the background. */
+    void showDownloads() {
+        if (editorMaximized) toggleMaximizeEditor();
+        bottomWindowVisible = true;
+        bottomToolWindow.setVisibility(View.VISIBLE);
+        bottomResizer.setVisibility(View.VISIBLE);
+        bottomViewPager.setCurrentItem(5, true);
+    }
+
     private void closeBottomWindow() {
         bottomWindowVisible = false;
         bottomToolWindow.setVisibility(View.GONE);
@@ -1595,6 +1609,9 @@ public class MainActivity extends AppCompatActivity
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (isFinishing()) {
+            PackageInstallManager.get(getApplicationContext()).setJobStartedListener(null);
+        }
         runController.cancelPendingChecks();
         taskScheduler.shutdown();
         if (completionManager != null) completionManager.cancelPending();

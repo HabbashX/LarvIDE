@@ -736,6 +736,21 @@ public class PrefixInstaller {
 
     /** Stream a URL to disk. Used for large packages that would not fit in heap. */
     static void downloadToFile(String urlStr, File out) throws Exception {
+        downloadToFile(urlStr, out, null);
+    }
+
+    /** Callback used to surface byte-level download progress to the UI. */
+    public interface DownloadProgress {
+        void onProgress(long downloaded, long total);
+    }
+
+    /**
+     * Stream a URL to disk, reporting bytes as they arrive. Progress is
+     * throttled to whole percentages so a fast connection does not flood the
+     * UI thread with updates.
+     */
+    static void downloadToFile(String urlStr, File out, DownloadProgress callback)
+        throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
         conn.setConnectTimeout(30_000);
         conn.setReadTimeout(300_000);
@@ -747,15 +762,29 @@ public class PrefixInstaller {
             conn.disconnect();
             throw new IllegalStateException("HTTP " + code + " when connecting to " + urlStr);
         }
+        long total = conn.getContentLengthLong();
+        long downloaded = 0;
+        int lastPercent = -1;
         File partial = new File(out.getAbsolutePath() + ".part");
         try (InputStream in = new BufferedInputStream(conn.getInputStream());
              OutputStream os = new FileOutputStream(partial)) {
             byte[] buf = new byte[32 * 1024];
             int n;
-            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            while ((n = in.read(buf)) > 0) {
+                os.write(buf, 0, n);
+                downloaded += n;
+                if (callback != null && total > 0) {
+                    int percent = (int) (downloaded * 100 / total);
+                    if (percent != lastPercent) {
+                        lastPercent = percent;
+                        callback.onProgress(downloaded, total);
+                    }
+                }
+            }
         } finally {
             conn.disconnect();
         }
+        if (callback != null) callback.onProgress(downloaded, total);
         if (!partial.renameTo(out)) {
             if (out.exists() && !out.delete()) {
                 throw new Exception("Cannot replace " + out.getAbsolutePath());
