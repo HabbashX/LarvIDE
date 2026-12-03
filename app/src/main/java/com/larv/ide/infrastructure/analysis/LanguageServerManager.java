@@ -49,7 +49,10 @@ public final class LanguageServerManager {
         "typescript-language-server --stdio"
     };
     public static final String[] PACKAGES = {
-        "jdtls", "python-lsp-server", "clangd", "typescript-language-server"
+        "Eclipse JDT Language Server — manual install (not packaged by Termux)",
+        "python-lsp-server — install from Language toolchains (pip)",
+        "clang — bundles clangd",
+        "typescript-language-server — install from Language toolchains (npm)"
     };
     public static final String[] TITLES = {"Java", "Python", "C/C++", "TypeScript / JavaScript"};
 
@@ -195,7 +198,7 @@ public final class LanguageServerManager {
 
     private static JsonObject clientInfo() {
         JsonObject info = new JsonObject();
-        info.addProperty("name", "LarvIDE");
+        info.addProperty("name", "Larv Code");
         info.addProperty("version", "1.1");
         return info;
     }

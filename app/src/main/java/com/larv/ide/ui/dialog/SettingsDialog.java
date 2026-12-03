@@ -913,7 +913,7 @@ public class SettingsDialog {
             final String lang = langs[i];
             final String key = "lsp." + lang + ".enabled";
             pane.addView(sectionTitle(activity, titles[i]));
-            pane.addView(label(activity, "Requires Termux package: " + packages[i]));
+            pane.addView(label(activity, "Requires: " + packages[i]));
             pane.addView(toggle(activity, accent, "Enable " + titles[i] + " language server",
                 prefs.getBoolean(key, false),
                 (button, checked) -> {

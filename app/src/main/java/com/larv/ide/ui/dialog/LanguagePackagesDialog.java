@@ -22,11 +22,11 @@ import com.larv.ide.infrastructure.analysis.LanguageServerManager;
 import com.larv.ide.infrastructure.install.PackageInstallManager;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend;
 import com.larv.ide.infrastructure.run.backend.embedded.TermuxPackageInstaller;
+import com.larv.ide.infrastructure.setup.SetupConfig;
 
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -37,6 +37,11 @@ import java.util.concurrent.Executors;
  * optional language server. Installing a server never enables it — LSP stays
  * off until the user explicitly opts in from Settings, because servers run as
  * extra processes and can use hundreds of MB on low-end devices.
+ *
+ * <p>Termux's repository has no {@code jdtls}, {@code pylsp} or
+ * {@code typescript-language-server} packages, so the servers are installed the
+ * way their projects distribute them: pip for Python and npm for TypeScript.
+ * {@code clangd} ships inside the {@code clang} package.
  */
 public final class LanguagePackagesDialog {
 
@@ -44,34 +49,48 @@ public final class LanguagePackagesDialog {
 
     private static final class Pack {
         final String title;
-        final String runtimePackage;
+        final String[] runtimePackages;
         final String runtimeNote;
-        final String lspPackage;
+        /** Null when no automatic server is available for this language. */
+        final String[] lspPackages;
+        final String lspCommand;
+        final String lspFlag;
+        final String lspVerify;
         final String lspNote;
 
-        Pack(String title, String runtimePackage, String runtimeNote,
-             String lspPackage, String lspNote) {
+        Pack(String title, String[] runtimePackages, String runtimeNote,
+             String[] lspPackages, String lspCommand, String lspFlag,
+             String lspVerify, String lspNote) {
             this.title = title;
-            this.runtimePackage = runtimePackage;
+            this.runtimePackages = runtimePackages;
             this.runtimeNote = runtimeNote;
-            this.lspPackage = lspPackage;
+            this.lspPackages = lspPackages;
+            this.lspCommand = lspCommand;
+            this.lspFlag = lspFlag;
+            this.lspVerify = lspVerify;
             this.lspNote = lspNote;
         }
     }
 
     private static final Pack[] PACKS = {
-        new Pack("Java", "openjdk-17", "javac + JRE",
-            "jdtls", "Eclipse JDT · heavy (full JVM)"),
-        new Pack("Python", "python", "python3 interpreter",
-            "python-lsp-server", "pylsp · moderate"),
-        new Pack("C / C++", "clang", "clang / clang++",
-            "clangd", "clangd · moderate"),
-        new Pack("JavaScript / TypeScript", "nodejs", "node + npm",
-            "typescript-language-server", "typescript-language-server · moderate"),
-        new Pack("Go", "golang", "go toolchain", null, null),
-        new Pack("PHP", "php", "php interpreter", null, null),
-        new Pack("Ruby", "ruby", "ruby interpreter", null, null),
-        new Pack("Rust", "rust", "rustc + cargo", null, null)
+        new Pack("Java", new String[]{"openjdk-17"}, "javac + JRE", null, null, null, null,
+            "Eclipse JDT (jdtls) is not packaged by Termux. Install it manually "
+                + "only if you need Java LSP features."),
+        new Pack("Python", new String[]{"python"}, "python3 interpreter",
+            new String[]{"python", "python-pip"},
+            "python3 -m pip install --no-cache-dir --upgrade python-lsp-server",
+            "python-lsp-server", "pylsp", "pylsp · installed with pip"),
+        new Pack("C / C++", new String[]{"clang"}, "clang / clang++ (includes clangd)",
+            new String[]{"clang"}, null, "clangd", "clangd", "clangd · bundled with clang"),
+        new Pack("JavaScript / TypeScript", new String[]{"nodejs", "npm"}, "node + npm",
+            new String[]{"nodejs", "npm"},
+            "npm install -g typescript-language-server typescript",
+            "typescript-language-server", "typescript-language-server",
+            "typescript-language-server · installed with npm"),
+        new Pack("Go", new String[]{"golang"}, "go toolchain", null, null, null, null, null),
+        new Pack("PHP", new String[]{"php"}, "php interpreter", null, null, null, null, null),
+        new Pack("Ruby", new String[]{"ruby"}, "ruby interpreter", null, null, null, null, null),
+        new Pack("Rust", new String[]{"rust"}, "rustc + cargo", null, null, null, null, null)
     };
 
     private LanguagePackagesDialog() {}
@@ -100,15 +119,16 @@ public final class LanguagePackagesDialog {
                 for (PackageInstallManager.Job job : manager.jobs()) {
                     if (job.isRunning()) continue;
                     if (job.getState() == PackageInstallManager.State.SUCCESS) {
-                        for (String pkg : job.getPackages()) {
-                            installed.add(pkg);
-                            refresh(pkg, "runtime");
-                            refresh(pkg, "lsp");
-                        }
+                        installed.addAll(job.getPackages());
                     }
                     status.setText(job.getDetail());
                 }
+                refreshAll();
             };
+        }
+
+        private SharedPreferences prefs() {
+            return activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE);
         }
 
         void show() {
@@ -189,10 +209,7 @@ public final class LanguagePackagesDialog {
                 activity.runOnUiThread(() -> {
                     installed.clear();
                     installed.addAll(found);
-                    for (Pack pack : PACKS) {
-                        refresh(pack.runtimePackage, "runtime");
-                        refresh(pack.lspPackage, "lsp");
-                    }
+                    refreshAll();
                     status.setText(installed.size() + " package(s) installed");
                 });
             });
@@ -218,14 +235,15 @@ public final class LanguagePackagesDialog {
             name.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
             card.addView(name);
 
-            addComponent(card, pack.runtimePackage, "Runtime / compiler",
-                pack.runtimeNote, "runtime");
-            if (pack.lspPackage != null) {
-                addComponent(card, pack.lspPackage, "Language server (LSP)",
-                    pack.lspNote + " · disabled by default", "lsp");
+            addComponent(card, pack, "runtime", "Runtime / compiler",
+                pack.runtimeNote);
+            if (pack.lspPackages != null) {
+                addComponent(card, pack, "lsp", "Language server (LSP)",
+                    pack.lspNote + " · disabled by default");
             } else {
                 TextView noLsp = new TextView(activity);
-                noLsp.setText("No bundled LSP server for this language.");
+                noLsp.setText(pack.lspNote != null
+                    ? pack.lspNote : "No bundled LSP server for this language.");
                 noLsp.setTextSize(11);
                 noLsp.setTextColor(ContextCompat.getColor(activity, R.color.text_disabled));
                 noLsp.setPadding(0, dp(8), 0, 0);
@@ -234,8 +252,8 @@ public final class LanguagePackagesDialog {
             parent.addView(card);
         }
 
-        private void addComponent(LinearLayout card, String pkg, String kind,
-                                  String note, String slot) {
+        private void addComponent(LinearLayout card, Pack pack, String slot, String kind,
+                                  String note) {
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -247,7 +265,10 @@ public final class LanguagePackagesDialog {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView kindView = new TextView(activity);
-            kindView.setText(kind + "  ·  " + pkg);
+            String packageLabel = "runtime".equals(slot)
+                ? String.join(", ", pack.runtimePackages)
+                : String.join(", ", pack.lspPackages);
+            kindView.setText(kind + "  ·  " + packageLabel);
             kindView.setTextSize(12);
             kindView.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
             texts.addView(kindView);
@@ -273,22 +294,43 @@ public final class LanguagePackagesDialog {
             install.setMinimumHeight(dp(34));
             install.setMinHeight(dp(34));
             install.setPadding(dp(10), 0, dp(10), 0);
-            install.setOnClickListener(v -> install(pkg, slot, install, state));
+            install.setOnClickListener(v -> install(pack, slot, install, state));
             row.addView(install);
 
-            String key = pkg + "|" + slot;
+            String key = key(pack, slot);
             states.put(key, state);
             buttons.put(key, install);
             card.addView(row);
         }
 
-        private void refresh(String pkg, String slot) {
-            if (pkg == null) return;
-            String key = pkg + "|" + slot;
+        private static String key(Pack pack, String slot) {
+            return pack.title + "|" + slot;
+        }
+
+        private boolean isInstalled(Pack pack, String slot) {
+            if ("runtime".equals(slot)) {
+                return installed.contains(pack.runtimePackages[0]);
+            }
+            if (pack.lspPackages == null) return false;
+            if (pack.lspCommand != null) {
+                return prefs().getBoolean(SetupConfig.lspFlag(pack.lspFlag), false);
+            }
+            return installed.contains(pack.lspPackages[0]);
+        }
+
+        private void refreshAll() {
+            for (Pack pack : PACKS) {
+                refresh(pack, "runtime");
+                if (pack.lspPackages != null) refresh(pack, "lsp");
+            }
+        }
+
+        private void refresh(Pack pack, String slot) {
+            String key = key(pack, slot);
             TextView state = states.get(key);
             MaterialButton button = buttons.get(key);
             if (state == null || button == null) return;
-            boolean isInstalled = installed.contains(pkg);
+            boolean isInstalled = isInstalled(pack, slot);
             state.setText(isInstalled ? "Installed" : "Not installed");
             state.setTextColor(ContextCompat.getColor(activity,
                 isInstalled ? R.color.success : R.color.text_disabled));
@@ -296,18 +338,27 @@ public final class LanguagePackagesDialog {
             button.setEnabled(true);
         }
 
-        private void install(String pkg, String slot, MaterialButton button, TextView state) {
+        private void install(Pack pack, String slot, MaterialButton button, TextView state) {
             button.setEnabled(false);
             state.setText("Added to Downloads");
             state.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
-            PackageInstallManager.get(activity).enqueue(Collections.singletonList(pkg));
-            status.setText("Installing " + pkg + " in the background — see Downloads");
+            PackageInstallManager manager = PackageInstallManager.get(activity);
+            if ("runtime".equals(slot)) {
+                manager.enqueue(pack.title + " runtime",
+                    Arrays.asList(pack.runtimePackages), null, null, null);
+                status.setText("Installing " + pack.title + " runtime in the background"
+                    + " — see Downloads");
+            } else {
+                manager.enqueue(pack.title + " language server",
+                    Arrays.asList(pack.lspPackages), pack.lspCommand, pack.lspFlag,
+                    pack.lspVerify);
+                status.setText("Installing " + pack.title + " language server in the"
+                    + " background — see Downloads");
+            }
         }
 
         private void disableAllServers() {
-            SharedPreferences prefs = activity.getSharedPreferences(PREFS,
-                Activity.MODE_PRIVATE);
-            SharedPreferences.Editor editor = prefs.edit();
+            SharedPreferences.Editor editor = prefs().edit();
             for (String lang : LanguageServerManager.LANGS) {
                 editor.putBoolean("lsp." + lang + ".enabled", false);
             }
