@@ -33,3 +33,4 @@ keystore.properties
 
 # Build-tool source package is code, not build output
 !app/src/main/java/com/larv/ide/build/
+!app/src/test/java/com/larv/ide/infrastructure/build/
