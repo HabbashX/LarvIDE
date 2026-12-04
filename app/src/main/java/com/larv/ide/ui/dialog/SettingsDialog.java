@@ -89,6 +89,15 @@ public class SettingsDialog {
     }
 
     public static void show(Activity activity, @NonNull Callbacks callbacks) {
+        show(activity, callbacks, null);
+    }
+
+    /**
+     * @param initialPage leaf id to open first (for example {@code "lsp"}),
+     *                    or null for the default page.
+     */
+    public static void show(Activity activity, @NonNull Callbacks callbacks,
+                            String initialPage) {
         SharedPreferences prefs = callbacks.prefs();
         final int accent = callbacks.accentColor();
         DisplayMetrics dm = activity.getResources().getDisplayMetrics();
@@ -181,9 +190,10 @@ public class SettingsDialog {
             .add(new NavNode("editor", "General", "g",
                 "font size tab wrap line numbers minimap indent guides autosave"))
             .add(new NavNode("inspections", "Inspections", "i",
-                "inspection warnings errors problems todo unused import whitespace code quality syntax"))
-            .add(new NavNode("lsp", "Language Servers", "l",
-                "language server LSP clangd pylsp jdtls typescript memory ram performance experimental")));
+                "inspection warnings errors problems todo unused import whitespace code quality syntax")));
+        tree.add(new NavNode("lsp", "Language Servers (LSP)", "L",
+            "language server LSP clangd pylsp jdtls gopls typescript intelephense solargraph "
+                + "definition references rename hover symbols memory ram performance experimental"));
         tree.add(new NavNode("overview_build", "Build, Execution, Deployment", "B",
             "build java jdk language level linux termux runtime pkg terminal environment")
             .add(new NavNode("build", "Java Compiler", "j",
@@ -272,7 +282,9 @@ public class SettingsDialog {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         navColumn.addView(navHost);
 
-        final String[] selected = {"appearance"};
+        final String[] selected = {
+            initialPage != null && findNode(allNodes, initialPage) != null
+                ? initialPage : "appearance"};
         final Runnable[] renderNav = {null};
         renderNav[0] = () -> {
             String query = search.getText().toString().trim().toLowerCase(Locale.ROOT);
@@ -666,8 +678,8 @@ public class SettingsDialog {
                 break;
             case "overview_editor":
                 title = "Editor";
-                body = "Configure editing behaviour, code inspections and optional "
-                    + "language servers. Expand Editor in the tree to open a page.";
+                body = "Configure editing behaviour and code inspections. Language "
+                    + "servers have their own page in the tree.";
                 break;
             case "overview_build":
                 title = "Build, Execution, Deployment";

@@ -6,6 +6,10 @@
         android:title="Settings..." />
 
     <item
+        android:id="@+id/menu_language_servers"
+        android:title="Language Servers (LSP)..." />
+
+    <item
         android:id="@+id/menu_packages"
         android:title="Packages..." />
 

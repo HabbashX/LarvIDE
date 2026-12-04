@@ -58,6 +58,16 @@ final class MainDialogs {
                              Runnable applyEditorPrefs, Runnable onAccentChanged,
                              Runnable onInspectionSettingsChanged,
                              Runnable onLanguageServerSettingsChanged) {
+        showSettings(activity, prefs, accentColor, applyEditorPrefs, onAccentChanged,
+            onInspectionSettingsChanged, onLanguageServerSettingsChanged, null);
+    }
+
+    /** Open Settings directly on one page (for example {@code "lsp"}). */
+    static void showSettings(Activity activity, SharedPreferences prefs, int accentColor,
+                             Runnable applyEditorPrefs, Runnable onAccentChanged,
+                             Runnable onInspectionSettingsChanged,
+                             Runnable onLanguageServerSettingsChanged,
+                             String initialPage) {
         SettingsDialog.show(activity, new SettingsDialog.Callbacks() {
             @Override public SharedPreferences prefs() { return prefs; }
             @Override public int accentColor() { return accentColor; }
@@ -79,7 +89,7 @@ final class MainDialogs {
             @Override public void onLanguageServerSettingsApplied() {
                 onLanguageServerSettingsChanged.run();
             }
-        });
+        }, initialPage);
     }
 
     /** In-app Linux runtime setup: download bootstrap (arm64, WiFi) - no external app. */

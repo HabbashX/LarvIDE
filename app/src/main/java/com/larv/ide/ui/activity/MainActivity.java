@@ -1617,6 +1617,21 @@ public class MainActivity extends AppCompatActivity
         MainDialogs.showDatabase(this);
     }
 
+    /** Open Settings directly on the Language Servers (LSP) page. */
+    void showLanguageServersDialog() {
+        MainDialogs.showSettings(this, prefs,
+            themeColorOrFallback(
+                com.google.android.material.R.attr.colorPrimary, R.color.ide_accent),
+            this::applyPrefsToEditor,
+            this::recreate,
+            () -> {
+                OpenFile open = findOpenFile(currentEditorFile);
+                if (open != null) scheduleInspection(currentEditorFile, open.getContent(), true);
+            },
+            this::syncLanguageServers,
+            "lsp");
+    }
+
     // ---------------------------------------------------------- LSP navigation
 
     void lspGoToDefinition() {
