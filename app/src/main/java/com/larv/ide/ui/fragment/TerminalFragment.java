@@ -40,9 +40,15 @@ public class TerminalFragment extends Fragment {
     private static final String TAG = "TerminalFragment";
     private static final int TRANSCRIPT_ROWS = 5000;
 
+    private static final String PREFS = "terminal_prefs";
+    private static final String KEY_FONT_SIZE = "font_size_dp";
+    private static final int DEFAULT_FONT_SIZE_DP = 15;
+    private static final int MIN_FONT_SIZE_DP = 8;
+    private static final int MAX_FONT_SIZE_DP = 32;
+
     private static final String[] EXTRA_KEYS = {
-        "Ctrl", "Esc", "Tab", "Paste", "\u2191", "\u2193", "\u2190", "\u2192",
-        "-", "/", "|", "~"
+        "A\u2212", "A+", "Ctrl", "Esc", "Tab", "Paste",
+        "\u2191", "\u2193", "\u2190", "\u2192", "-", "/", "|", "~"
     };
 
     private FrameLayout terminalContainer;
@@ -58,6 +64,8 @@ public class TerminalFragment extends Fragment {
     private boolean ctrlPressed;
     private boolean altPressed;
     private boolean shiftPressed;
+
+    private int fontSizeDp = DEFAULT_FONT_SIZE_DP;
 
     private final TerminalSessionClient sessionClient = new TerminalSessionClient() {
         // Called from the PTY reader thread whenever new output arrives. Without
@@ -110,7 +118,16 @@ public class TerminalFragment extends Fragment {
     };
 
     private final TerminalViewClient viewClient = new TerminalViewClient() {
-        @Override public float onScale(float scale) { return 1f; }
+        // Pinch-to-zoom: the emulator reports a cumulative scale factor. When
+        // the pinch passes a threshold, step the font one point and reset the
+        // factor so one gesture does not jump through the whole range.
+        @Override public float onScale(float scale) {
+            if (scale < 0.9f || scale > 1.1f) {
+                changeFontSize(scale > 1f ? 1 : -1);
+                return 1f;
+            }
+            return scale;
+        }
 
         @Override public void onSingleTapUp(MotionEvent event) {
             showSoftKeyboard();
@@ -177,6 +194,11 @@ public class TerminalFragment extends Fragment {
         terminalContainer = view.findViewById(R.id.terminalContainer);
         extraKeysBar = view.findViewById(R.id.terminalExtraKeys);
         emptyView.setOnClickListener(v -> openSession(requestedWorkdir));
+        fontSizeDp = requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE_DP);
+        if (fontSizeDp < MIN_FONT_SIZE_DP || fontSizeDp > MAX_FONT_SIZE_DP) {
+            fontSizeDp = DEFAULT_FONT_SIZE_DP;
+        }
         if (startPending) {
             startPending = false;
             openSession(pendingWorkdir);
@@ -241,7 +263,7 @@ public class TerminalFragment extends Fragment {
         view.setFocusableInTouchMode(true);
         view.setClickable(true);
         view.setTerminalViewClient(viewClient);
-        view.setTextSize(13);
+        view.setTextSize(fontSizeDp);
         terminalContainer.addView(view, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         terminalView = view;
@@ -305,6 +327,12 @@ public class TerminalFragment extends Fragment {
 
     private void sendExtraKey(String key) {
         switch (key) {
+            case "A\u2212":
+                changeFontSize(-1);
+                break;
+            case "A+":
+                changeFontSize(1);
+                break;
             case "Ctrl":
                 ctrlPressed = !ctrlPressed;
                 break;
@@ -324,6 +352,23 @@ public class TerminalFragment extends Fragment {
             default: write(key); break;
         }
         if (terminalView != null) terminalView.requestFocus();
+    }
+
+    /**
+     * Step the terminal font size (pinch or A−/A+) and persist the choice so it
+     * survives tab switches and app restarts. Clamped to a readable range.
+     */
+    private void changeFontSize(int delta) {
+        int next = Math.max(MIN_FONT_SIZE_DP,
+            Math.min(MAX_FONT_SIZE_DP, fontSizeDp + delta));
+        if (next == fontSizeDp) return;
+        fontSizeDp = next;
+        if (getContext() != null) {
+            requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putInt(KEY_FONT_SIZE, fontSizeDp).apply();
+        }
+        TerminalView view = terminalView;
+        if (view != null) view.setTextSize(fontSizeDp);
     }
 
     private void write(String text) {
