@@ -400,35 +400,71 @@ public class FileTreeAdapter extends RecyclerView.Adapter<FileTreeAdapter.FileVi
             return;
         }
         String lower = node.getName().toLowerCase(Locale.ROOT);
-        int res = R.drawable.ic_file;
-        int color = R.color.text_secondary;
-        if (lower.endsWith(".java")) { res = R.drawable.ic_java; color = R.color.ide_accent; }
-        else if (lower.endsWith(".kt") || lower.endsWith(".kts")) {
-            res = R.drawable.ic_java; color = R.color.warning;
-        }
-        else if (lower.endsWith(".py")) { res = R.drawable.ic_lang_python; color = R.color.success; }
-        else if (lower.endsWith(".js") || lower.endsWith(".jsx")
-            || lower.endsWith(".ts") || lower.endsWith(".tsx")
-            || lower.endsWith(".html") || lower.endsWith(".css")) {
-            res = R.drawable.ic_lang_javascript; color = R.color.warning;
-        }
-        else if (lower.endsWith(".c") || lower.endsWith(".cc")
-            || lower.endsWith(".cpp") || lower.endsWith(".h")
-            || lower.endsWith(".hpp")) { res = R.drawable.ic_lang_cpp; color = R.color.ide_accent; }
-        else if (lower.endsWith(".go")) { res = R.drawable.ic_lang_go; color = R.color.success; }
-        else if (lower.endsWith(".rs")) { res = R.drawable.ic_lang_rust; color = R.color.error; }
-        else if (lower.endsWith(".rb")) { res = R.drawable.ic_lang_ruby; color = R.color.error; }
-        else if (lower.endsWith(".php")) { res = R.drawable.ic_lang_php; color = R.color.ide_accent; }
-        else if (lower.endsWith(".lua")) { res = R.drawable.ic_lang_lua; color = R.color.success; }
-        else if (lower.endsWith(".pl") || lower.endsWith(".pm")) {
-            res = R.drawable.ic_lang_perl; color = R.color.warning;
-        }
+        int res = iconFor(lower);
         icon.setImageResource(res);
         if (res == R.drawable.ic_file) {
-            icon.setColorFilter(ContextCompat.getColor(icon.getContext(), color));
+            icon.setColorFilter(ContextCompat.getColor(
+                icon.getContext(), R.color.text_secondary));
         } else {
             icon.clearColorFilter();
         }
+    }
+
+    /**
+     * Brand icon for a file name. Well-known file names win over extensions
+     * (pom.xml is Maven, not XML; Dockerfile has no extension at all).
+     */
+    private static int iconFor(String lower) {
+        if (lower.equals("pom.xml")) return R.drawable.ic_maven;
+        if (lower.equals("dockerfile") || lower.startsWith("dockerfile.")
+                || lower.equals("docker-compose.yml") || lower.equals("docker-compose.yaml")) {
+            return R.drawable.ic_docker;
+        }
+        if (lower.equals("build.gradle") || lower.equals("settings.gradle")
+                || lower.equals("build.gradle.kts") || lower.equals("gradle.properties")
+                || lower.endsWith(".gradle")) {
+            return R.drawable.ic_gradle;
+        }
+        if (lower.equals("makefile") || lower.equals("cmakelists.txt")) {
+            return R.drawable.ic_shell;
+        }
+        if (lower.endsWith(".java")) return R.drawable.ic_java;
+        if (lower.endsWith(".kt") || lower.endsWith(".kts")) return R.drawable.ic_kotlin;
+        if (lower.endsWith(".py") || lower.endsWith(".pyw")) return R.drawable.ic_python;
+        if (lower.endsWith(".js") || lower.endsWith(".jsx")
+                || lower.endsWith(".mjs") || lower.endsWith(".cjs")) {
+            return R.drawable.ic_javascript;
+        }
+        if (lower.endsWith(".ts") || lower.endsWith(".tsx")) return R.drawable.ic_typescript;
+        if (lower.endsWith(".html") || lower.endsWith(".htm")) return R.drawable.ic_html5;
+        if (lower.endsWith(".css") || lower.endsWith(".scss")
+                || lower.endsWith(".sass") || lower.endsWith(".less")) {
+            return R.drawable.ic_css;
+        }
+        if (lower.endsWith(".c") || lower.endsWith(".h")) return R.drawable.ic_c;
+        if (lower.endsWith(".cc") || lower.endsWith(".cpp") || lower.endsWith(".cxx")
+                || lower.endsWith(".hpp") || lower.endsWith(".hh")
+                || lower.endsWith(".hxx")) {
+            return R.drawable.ic_cpp;
+        }
+        if (lower.endsWith(".go")) return R.drawable.ic_go;
+        if (lower.endsWith(".rs")) return R.drawable.ic_rust;
+        if (lower.endsWith(".rb")) return R.drawable.ic_ruby;
+        if (lower.endsWith(".php")) return R.drawable.ic_php;
+        if (lower.endsWith(".lua")) return R.drawable.ic_lua;
+        if (lower.endsWith(".pl") || lower.endsWith(".pm")) return R.drawable.ic_perl;
+        if (lower.endsWith(".dart")) return R.drawable.ic_dart;
+        if (lower.endsWith(".yaml") || lower.endsWith(".yml")) return R.drawable.ic_yaml;
+        if (lower.endsWith(".json") || lower.endsWith(".jsonc")) return R.drawable.ic_json;
+        if (lower.endsWith(".xml")) return R.drawable.ic_xml;
+        if (lower.endsWith(".sql")) return R.drawable.ic_mysql;
+        if (lower.endsWith(".psql") || lower.endsWith(".pgsql")) return R.drawable.ic_postgresql;
+        if (lower.endsWith(".htmx")) return R.drawable.ic_htmx;
+        if (lower.endsWith(".sh") || lower.endsWith(".bash")
+                || lower.endsWith(".zsh") || lower.endsWith(".fish")) {
+            return R.drawable.ic_shell;
+        }
+        return R.drawable.ic_file;
     }
 
     private CharSequence highlight(String text, String query) {
