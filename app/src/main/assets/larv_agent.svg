@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 28 28" width="256" height="256" role="img" aria-label="Larv Code Agent">
+  <title>Larv Code Agent</title>
+  <defs>
+    <filter id="glowChar" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.5" result="blur">
+        <animate attributeName="stdDeviation" values="0.4;1;0.4" dur="3s" repeatCount="indefinite"/>
+      </feGaussianBlur>
+      <feFlood flood-color="#8B5CF6" flood-opacity="0.9" result="color"/>
+      <feComposite in="color" in2="blur" operator="in" result="glow"/>
+      <feMerge>
+        <feMergeNode in="glow"/>
+        <feMergeNode in="glow"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glowStar" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.35" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#glowStar)">
+    <path fill="#E9D5FF" d="M3 2.1 Q3 3 3.9 3 Q3 3 3 3.9 Q3 3 2.1 3 Q3 3 3 2.1Z" opacity="0">
+      <animate attributeName="opacity" values="0;1;0" keyTimes="0;0.5;1" begin="0s" dur="2.4s" repeatCount="indefinite"/>
+    </path>
+    <path fill="#E9D5FF" d="M20.5 3.3 Q20.5 4 21.2 4 Q20.5 4 20.5 4.7 Q20.5 4 19.8 4 Q20.5 4 20.5 3.3Z" opacity="0">
+      <animate attributeName="opacity" values="0;1;0" keyTimes="0;0.5;1" begin="0.8s" dur="3.1s" repeatCount="indefinite"/>
+    </path>
+    <path fill="#E9D5FF" d="M12 1.1 Q12 1.6 12.5 1.6 Q12 1.6 12 2.1 Q12 1.6 11.5 1.6 Q12 1.6 12 1.1Z" opacity="0">
+      <animate attributeName="opacity" values="0;1;0" keyTimes="0;0.5;1" begin="1.5s" dur="2.0s" repeatCount="indefinite"/>
+    </path>
+    <path fill="#E9D5FF" d="M4 18.9 Q4 19.5 4.6 19.5 Q4 19.5 4 20.1 Q4 19.5 3.4 19.5 Q4 19.5 4 18.9Z" opacity="0">
+      <animate attributeName="opacity" values="0;1;0" keyTimes="0;0.5;1" begin="0.4s" dur="2.7s" repeatCount="indefinite"/>
+    </path>
+    <path fill="#E9D5FF" d="M20 18.1 Q20 19 20.9 19 Q20 19 20 19.9 Q20 19 19.1 19 Q20 19 20 18.1Z" opacity="0">
+      <animate attributeName="opacity" values="0;1;0" keyTimes="0;0.5;1" begin="1.9s" dur="2.5s" repeatCount="indefinite"/>
+    </path>
+    <path fill="#E9D5FF" d="M1.8 11.0 Q1.8 11.5 2.3 11.5 Q1.8 11.5 1.8 12.0 Q1.8 11.5 1.3 11.5 Q1.8 11.5 1.8 11.0Z" opacity="0">
+      <animate attributeName="opacity" values="0;1;0" keyTimes="0;0.5;1" begin="1.1s" dur="3.4s" repeatCount="indefinite"/>
+    </path>
+    <path fill="#E9D5FF" d="M22 11.9 Q22 12.5 22.6 12.5 Q22 12.5 22 13.1 Q22 12.5 21.4 12.5 Q22 12.5 22 11.9Z" opacity="0">
+      <animate attributeName="opacity" values="0;1;0" keyTimes="0;0.5;1" begin="2.4s" dur="2.2s" repeatCount="indefinite"/>
+    </path>
+  </g>
+  <g filter="url(#glowChar)">
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -0.4;0 0" keyTimes="0;0.5;1" dur="1.6s" repeatCount="indefinite"/>
+    <path fill="#8B5CF6"
+          d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949z"/>
+    <rect fill="#0f0a1e" x="6" y="8.102" width="1.488" height="2.847">
+      <animate attributeName="height" values="2.847;2.847;0.2;2.847;2.847" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="8.102;8.102;9.425;8.102;8.102" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
+    </rect>
+    <rect fill="#0f0a1e" x="16.51" y="8.102" width="1.49" height="2.847">
+      <animate attributeName="height" values="2.847;2.847;0.2;2.847;2.847" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="8.102;8.102;9.425;8.102;8.102" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
+    </rect>
+    <rect fill="#8B5CF6" x="6" y="9.525" width="1.488" height="0">
+      <animate attributeName="height" values="0;0;2.847;0;0" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="9.525;9.525;8.102;9.525;9.525" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
+    </rect>
+    <rect fill="#8B5CF6" x="16.51" y="9.525" width="1.49" height="0">
+      <animate attributeName="height" values="0;0;2.847;0;0" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="9.525;9.525;8.102;9.525;9.525" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+</svg>

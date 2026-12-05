@@ -604,6 +604,15 @@ public class ProjectManager {
 
     private static final int MAX_EDITOR_FILE_BYTES = 2 * 1024 * 1024;
 
+    /**
+     * Drops cached content for a file that changed outside the IDE (for
+     * example when the Larv Agent edits it). Without this, the next read
+     * returns the stale cached text and the agent's change is invisible.
+     */
+    public void invalidateFileCache(String path) {
+        if (fileIO != null && path != null) fileIO.invalidate(path);
+    }
+
     public void readFile(File file, OnFileReadCallback callback) {
         executor.execute(() -> {
             try {

@@ -79,4 +79,12 @@
 
     <!-- Launcher Icon -->
     <color name="ic_launcher_background">#2B1F9E</color>
+
+    <!-- Larv Agent -->
+    <color name="agent_accent">#8B5CF6</color>
+    <color name="agent_accent_dim">#5B3FA8</color>
+    <color name="agent_surface">#1B1C20</color>
+    <color name="agent_code_background">#141519</color>
+    <color name="agent_border">#2E3036</color>
+    <color name="agent_user_bubble">#2B2D30</color>
 </resources>

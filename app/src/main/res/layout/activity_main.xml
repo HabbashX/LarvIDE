@@ -42,6 +42,11 @@
             android:text="View" />
 
         <TextView
+            android:id="@+id/menuAgent"
+            style="@style/Widget.LarvIDE.MenuItem"
+            android:text="Agent" />
+
+        <TextView
             android:id="@+id/menuBuild"
             style="@style/Widget.LarvIDE.MenuItem"
             android:text="Build" />
@@ -415,11 +420,10 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintEnd_toEndOf="parent">
 
-                    <ImageView
-                        android:layout_width="64dp"
-                        android:layout_height="64dp"
-                        android:src="@drawable/ic_java"
-                        android:contentDescription="@string/app_name" />
+                    <com.larv.ide.ui.view.LarvMascotView
+                        android:id="@+id/welcomeMascot"
+                        android:layout_width="150dp"
+                        android:layout_height="150dp" />
 
                     <TextView
                         android:layout_width="wrap_content"

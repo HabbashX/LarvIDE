@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/background">
+
+    <!-- Header -->
+    <LinearLayout
+        android:id="@+id/agentHeader"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="6dp">
+
+        <TextView
+            android:id="@+id/btnAgentBack"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:gravity="center"
+            android:text="&#8592;"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Back" />
+
+        <com.larv.ide.ui.view.AgentAvatarView
+            android:id="@+id/agentAvatar"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="2dp"
+            android:contentDescription="Larv" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp">
+
+            <TextView
+                android:id="@+id/agentTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Larv Agent"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/agentProject"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="No project"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp"
+                android:maxLines="1"
+                android:ellipsize="middle" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/btnAgentNew"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="@color/text_primary"
+            android:textSize="22sp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="New session" />
+
+        <TextView
+            android:id="@+id/btnAgentSessions"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="&#9776;"
+            android:textColor="@color/text_primary"
+            android:textSize="17sp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Sessions" />
+
+        <ImageView
+            android:id="@+id/btnAgentSettings"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:padding="8dp"
+            android:src="@drawable/ic_settings"
+            android:tint="@color/text_secondary"
+            android:contentDescription="Agent settings"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
+
+    <!-- Chat + empty state -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/agentChat"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:scrollbars="none" />
+
+        <ScrollView
+            android:id="@+id/agentEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:paddingStart="28dp"
+                android:paddingEnd="28dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp">
+
+                <com.larv.ide.ui.view.LarvMascotView
+                    android:id="@+id/agentMascot"
+                    android:layout_width="176dp"
+                    android:layout_height="176dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Hi, I'm Larv"
+                    android:textColor="@color/text_primary"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:text="Your coding agent. I can read, write and run your project."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/agentSuggest1"
+                    style="@style/AgentSuggestion" />
+
+                <TextView
+                    android:id="@+id/agentSuggest2"
+                    style="@style/AgentSuggestion" />
+
+                <TextView
+                    android:id="@+id/agentSuggest3"
+                    style="@style/AgentSuggestion" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+
+    <!-- Slash-command and @file suggestions -->
+    <LinearLayout
+        android:id="@+id/agentComposerSuggestions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:visibility="gone" />
+
+    <!-- Context / token meter -->
+    <TextView
+        android:id="@+id/agentSummaryChip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="4dp"
+        android:paddingStart="7dp"
+        android:paddingEnd="7dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:background="@drawable/bg_agent_chip"
+        android:text="&#9672; earlier context compressed"
+        android:textColor="@color/agent_accent"
+        android:textSize="9sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/agentStatusRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp">
+
+        <ProgressBar
+            android:id="@+id/agentContextBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="0dp"
+            android:layout_height="4dp"
+            android:layout_weight="1"
+            android:max="100"
+            android:progress="0"
+            android:progressTint="@color/agent_accent"
+            android:progressBackgroundTint="@color/divider" />
+
+        <TextView
+            android:id="@+id/agentContextText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="0 / 128k"
+            android:textColor="@color/text_disabled"
+            android:textSize="9sp"
+            android:fontFamily="@font/jetbrains_mono" />
+    </LinearLayout>
+
+    <!-- Input -->
+    <LinearLayout
+        android:id="@+id/agentInputRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="bottom"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="8dp">
+
+        <EditText
+            android:id="@+id/agentInput"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="42dp"
+            android:maxHeight="150dp"
+            android:minLines="1"
+            android:maxLines="6"
+            android:gravity="top|start"
+            android:hint="Ask Larv… (/ commands · @ files)"
+            android:textColorHint="@color/text_disabled"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp"
+            android:padding="10dp"
+            android:background="@drawable/edittext_ide"
+            android:inputType="textMultiLine|textCapSentences"
+            android:imeOptions="flagNoEnterAction" />
+
+        <TextView
+            android:id="@+id/btnAgentSend"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginStart="6dp"
+            android:gravity="center"
+            android:text="&#10148;"
+            android:textColor="@color/text_on_primary"
+            android:textSize="16sp"
+            android:background="@drawable/bg_agent_badge"
+            android:contentDescription="Send" />
+
+        <TextView
+            android:id="@+id/btnAgentStop"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginStart="6dp"
+            android:gravity="center"
+            android:text="&#9632;"
+            android:textColor="@color/error"
+            android:textSize="15sp"
+            android:visibility="gone"
+            android:background="@drawable/bg_agent_card"
+            android:contentDescription="Stop" />
+    </LinearLayout>
+</LinearLayout>

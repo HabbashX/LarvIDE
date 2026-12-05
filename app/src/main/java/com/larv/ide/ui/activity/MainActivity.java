@@ -432,11 +432,104 @@ public class MainActivity extends AppCompatActivity
         ProjectManager.setCppEnabled(
             com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime.isEmbeddedReady(this));
         enforceRuntimeGate();
+        refreshFilesChangedByAgent();
         if (fullScreen) {
             WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
                 getWindow(), getWindow().getDecorView());
             controller.hide(WindowInsetsCompat.Type.systemBars());
         }
+    }
+
+    /**
+     * The Larv Agent edits files from its own screen. When the IDE comes back,
+     * drop the stale file cache, refresh the tree and reload any open tab that
+     * changed on disk. Tabs with unsaved edits are handled with a dialog
+     * instead of being silently skipped (which used to lose the agent's work on
+     * the next save).
+     */
+    private void refreshFilesChangedByAgent() {
+        java.util.Set<String> changed =
+            com.larv.ide.infrastructure.agent.AgentFileChanges.drain();
+        if (changed.isEmpty()) return;
+
+        // The agent writes straight to disk, bypassing FileIOManager, so its
+        // cached content is stale and must be dropped before reading back.
+        for (String path : changed) {
+            projectManager.invalidateFileCache(path);
+        }
+        projectManager.refreshFileTree();
+
+        java.util.Map<String, OpenFile> openByCanonical = new java.util.HashMap<>();
+        for (OpenFile open : openFiles) {
+            openByCanonical.put(canonicalPath(open.getFilePath()), open);
+        }
+
+        java.util.LinkedHashMap<OpenFile, java.io.File> conflicts =
+            new java.util.LinkedHashMap<>();
+        for (String path : changed) {
+            java.io.File file = new java.io.File(path);
+            if (!file.isFile()) continue;
+            OpenFile open = openByCanonical.get(canonicalPath(path));
+            if (open == null) continue;
+            if (open.isModified()) {
+                conflicts.put(open, file);
+            } else {
+                reloadFileFromDisk(open, file);
+            }
+        }
+        if (!conflicts.isEmpty()) showAgentReloadConflict(conflicts);
+    }
+
+    private static String canonicalPath(String path) {
+        try {
+            return new java.io.File(path).getCanonicalPath();
+        } catch (Exception e) {
+            return path;
+        }
+    }
+
+    private void reloadFileFromDisk(OpenFile open, java.io.File file) {
+        String path = open.getFilePath();
+        projectManager.readFile(file, new ProjectManager.OnFileReadCallback() {
+            @Override public void onContent(String content) {
+                runOnUiThread(() -> {
+                    open.setContent(content);
+                    open.setModified(false);
+                    if (path.equals(currentEditorFile) && editorFragment != null) {
+                        editorFragment.setContent(path, content);
+                    }
+                    editorTabs.updateTabModified(path, false);
+                    if (projectIndexer != null) {
+                        indexerExecutor.execute(() -> projectIndexer.indexFile(open));
+                    }
+                });
+            }
+
+            @Override public void onError(String error) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, error,
+                    Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+
+    private void showAgentReloadConflict(java.util.LinkedHashMap<OpenFile, java.io.File> conflicts) {
+        StringBuilder names = new StringBuilder();
+        for (java.io.File f : conflicts.values()) {
+            names.append("\u2022 ").append(f.getName()).append('\n');
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Changed by the agent")
+            .setMessage("The agent edited these files, but you have unsaved edits "
+                + "in the editor:\n\n" + names
+                + "\nReloading discards your edits. Keeping them means your next "
+                + "save overwrites the agent's changes.")
+            .setPositiveButton("Reload from disk", (d, w) -> {
+                for (java.util.Map.Entry<OpenFile, java.io.File> e : conflicts.entrySet()) {
+                    reloadFileFromDisk(e.getKey(), e.getValue());
+                }
+            })
+            .setNegativeButton("Keep my edits", null)
+            .show();
     }
 
     @Override
@@ -708,6 +801,19 @@ public class MainActivity extends AppCompatActivity
             menuController::syncViewMenuState));
         menuBuild.setOnClickListener(v -> menuController.showMenuBarPopup(v, R.menu.menu_build, menuController::onMenuBarItemSelected, null));
         menuSettings.setOnClickListener(v -> menuController.showMenuBarPopup(v, R.menu.menu_settings, menuController::onMenuBarItemSelected, null));
+        findViewById(R.id.menuAgent).setOnClickListener(v -> {
+            android.content.Intent agent = new android.content.Intent(this,
+                com.larv.ide.ui.activity.AgentActivity.class);
+            if (currentProject != null) {
+                agent.putExtra(com.larv.ide.ui.activity.AgentActivity.EXTRA_PROJECT_PATH,
+                    currentProject.getPath());
+            }
+            if (currentEditorFile != null && !currentEditorFile.isEmpty()) {
+                agent.putExtra(com.larv.ide.ui.activity.AgentActivity.EXTRA_ACTIVE_FILE,
+                    currentEditorFile);
+            }
+            startActivity(agent);
+        });
 
         tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
