@@ -136,6 +136,12 @@ public class SettingsDialog {
         titleBar.addView(close);
         root.addView(titleBar);
 
+        View titleDivider = new View(activity);
+        titleDivider.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        titleDivider.setBackgroundColor(ContextCompat.getColor(activity, R.color.divider));
+        root.addView(titleDivider);
+
         LinearLayout split = new LinearLayout(activity);
         split.setOrientation(narrow ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         split.setLayoutParams(new LinearLayout.LayoutParams(
@@ -148,7 +154,7 @@ public class SettingsDialog {
         navColumn.setBackgroundColor(ContextCompat.getColor(activity, R.color.surface_variant));
         navColumn.setLayoutParams(narrow
             ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                Math.min(dp(activity, 270), (int) (dm.heightPixels * 0.37f)))
+                Math.min(dp(activity, 240), (int) (dm.heightPixels * 0.32f)))
             : new LinearLayout.LayoutParams(dp(activity, 262),
                 ViewGroup.LayoutParams.MATCH_PARENT));
         split.addView(navColumn);
@@ -278,6 +284,8 @@ public class SettingsDialog {
         navHost.addView(navList);
         navHost.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         navHost.setVerticalScrollBarEnabled(false);
+        navHost.setClipToPadding(false);
+        navHost.setPadding(0, 0, 0, dp(activity, 6));
         navHost.setLayoutParams(new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         navColumn.addView(navHost);
@@ -360,10 +368,18 @@ public class SettingsDialog {
         dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {
-            int w = Math.min(dp(activity, 1080), (int) (dm.widthPixels * 0.96f));
-            int h = Math.min(dp(activity, 780), (int) (dm.heightPixels * 0.92f));
-            window.setLayout(w, h);
-            window.setBackgroundDrawableResource(R.color.dialog_background);
+            // Keep the inset, rounded surface from the dialog theme instead of
+            // painting a square flat colour over it.
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setDimAmount(0.55f);
+            window.setGravity(Gravity.CENTER);
+            int maxW = dp(activity, 1100);
+            int maxH = dp(activity, 820);
+            int margin = dp(activity, narrow ? 12 : 32);
+            int w = Math.min(maxW, dm.widthPixels - margin * 2);
+            int h = Math.min(maxH, dm.heightPixels - margin * 2);
+            window.setLayout(Math.max(dp(activity, 280), w),
+                Math.max(dp(activity, 320), h));
         }
     }
 
@@ -609,16 +625,6 @@ public class SettingsDialog {
             row.addView(chevron);
         }
 
-        TextView icon = new TextView(activity);
-        icon.setText(node.badge);
-        icon.setTextSize(12);
-        icon.setTypeface(null, android.graphics.Typeface.BOLD);
-        icon.setGravity(Gravity.CENTER);
-        icon.setTextColor(ContextCompat.getColor(activity,
-            selected ? R.color.text_on_primary : R.color.text_secondary));
-        icon.setWidth(dp(activity, 20));
-        row.addView(icon);
-
         TextView label = new TextView(activity);
         label.setText(node.label);
         label.setTextSize(13);
@@ -712,8 +718,8 @@ public class SettingsDialog {
                                             SharedPreferences prefs,
                                             Callbacks callbacks,
                                             int accent) {
-        pane.addView(sectionTitle(activity, "Appearance"));
-
+        // The content header already shows "Appearance", so start with the
+        // first real section instead of repeating the title.
         final String savedAccent = prefs.getString("appAccent", "blue");
         final String[] accentKeys = {"blue", "purple", "green", "orange", "pink", "cyan", "custom"};
         final String[] accentNames = {"Blue", "Purple", "Green", "Orange", "Pink", "Cyan", "Custom"};
@@ -729,6 +735,11 @@ public class SettingsDialog {
         customAccent.setText(savedCustom == 0 ? ""
             : String.format(Locale.ROOT, "#%06X", savedCustom & 0xFFFFFF));
         customAccent.setTextSize(13);
+        customAccent.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
+        customAccent.setHintTextColor(ContextCompat.getColor(activity, R.color.text_disabled));
+        customAccent.setSingleLine(true);
+        customAccent.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+            | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         customAccent.setBackground(ContextCompat.getDrawable(activity, R.drawable.edittext_ide));
         customAccent.setPadding(dp(activity, 8), dp(activity, 8), dp(activity, 8), dp(activity, 8));
         customAccent.setVisibility("custom".equals(savedAccent)
@@ -958,6 +969,7 @@ public class SettingsDialog {
             command.setTextSize(12);
             command.setBackground(ContextCompat.getDrawable(activity, R.drawable.edittext_ide));
             command.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
+            command.setHintTextColor(ContextCompat.getColor(activity, R.color.text_disabled));
             command.setPadding(dp(activity, 8), dp(activity, 8), dp(activity, 8), dp(activity, 8));
             pane.addView(command);
             commandFields.add(command);
@@ -998,7 +1010,8 @@ public class SettingsDialog {
         pane.addView(levelSpinner);
 
         pane.addView(divider(activity));
-        pane.addView(sectionTitle(activity, "Linux Environment"));
+        // The section renders its own "Linux Environment" heading and status
+        // card, so do not add a second, duplicate heading here.
         pane.addView(linuxEnvironmentSection(activity, prefs));
 
         pane.setTag(new Object[]{levelSpinner, prefs});
@@ -1080,10 +1093,13 @@ public class SettingsDialog {
         SwitchCompat sw = new SwitchCompat(activity);
         sw.setChecked(checked);
         sw.setOnCheckedChangeListener(listener);
-        sw.getTrackDrawable().setColorFilter(
+        android.graphics.drawable.Drawable track = sw.getTrackDrawable();
+        if (track != null) {
+            track.setColorFilter(
                 checked ? accentColor
                         : ContextCompat.getColor(activity, R.color.input_stroke),
                 PorterDuff.Mode.SRC_IN);
+        }
         row.addView(sw);
         return row;
     }
