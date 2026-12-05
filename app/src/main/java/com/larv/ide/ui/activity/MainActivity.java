@@ -564,6 +564,20 @@ public class MainActivity extends AppCompatActivity
             runOnUiThread(this::showDownloads));
         runController = new RunController(this);
         runController.setEmbeddedBackend(embeddedBackend);
+
+        // Selecting the Terminal tab should start a shell, not leave the user
+        // staring at a placeholder. Reuse the running session when there is one.
+        bottomViewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override public void onPageSelected(int position) {
+                if (position != 3) return;
+                com.larv.ide.ui.fragment.TerminalFragment terminal =
+                    bottomPanelAdapter.getTerminalFragment();
+                if (terminal.hasSession()) return;
+                java.io.File workdir = currentProject != null
+                    ? currentProject.getRootDir() : getFilesDir();
+                terminal.openSession(workdir);
+            }
+        });
         ProjectManager.setCppEnabled(
             com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime.isEmbeddedReady(this));
         sessionManager = new SessionManager(new SessionManager.Host() {

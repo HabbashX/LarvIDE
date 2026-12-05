@@ -319,13 +319,17 @@ public class EmbeddedLinuxBackend implements ExecutionBackend {
      * libandroid-shmem for proot; the guest values mirror a real Termux install.
      */
     private void configureEnvironment(ProcessBuilder pb) {
+        pb.environment().putAll(environmentOverrides());
+    }
+
+    private Map<String, String> environmentOverrides() {
         File prefix = EmbeddedRuntime.prefixDir(appContext);
         File cache = appContext.getCacheDir();
         File prootTmp = new File(cache, "proot");
         prootTmp.mkdirs();
         EmbeddedRuntime.homeDir(appContext);
 
-        Map<String, String> env = pb.environment();
+        Map<String, String> env = new java.util.LinkedHashMap<>();
         // --- guest environment (Termux conventions) ---
         env.put("PREFIX", TERMUX_PREFIX);
         env.put("HOME", TERMUX_HOME);
@@ -334,6 +338,7 @@ public class EmbeddedLinuxBackend implements ExecutionBackend {
             + ":/usr/bin:/bin:/system/bin:/system/xbin");
         env.put("TMPDIR", "/tmp");
         env.put("TERM", "xterm-256color");
+        env.put("COLORTERM", "truecolor");
         env.put("LANG", "en_US.UTF-8");
 
         // --- host-side entries used by proot and its dependencies ---
@@ -350,6 +355,69 @@ public class EmbeddedLinuxBackend implements ExecutionBackend {
             Log.e(TAG, "PROOT_LOADER missing at " + loader.getAbsolutePath()
                 + " — proot will not be able to map guest executables");
         }
+        return env;
+    }
+
+    /** Fully-built command for one interactive shell backed by a real PTY. */
+    public static final class ShellSpec {
+        public final String executable;
+        public final String[] argv;
+        public final String[] environment;
+        public final String workingDirectory;
+
+        ShellSpec(String executable, String[] argv, String[] environment,
+                  String workingDirectory) {
+            this.executable = executable;
+            this.argv = argv;
+            this.environment = environment;
+            this.workingDirectory = workingDirectory;
+        }
+    }
+
+    /**
+     * Build everything a PTY terminal needs to run an interactive bash through
+     * proot. The emulator's native side calls {@code execvp(executable, argv)},
+     * so {@code argv[0]} must be a process name ("proot") and the rest is the
+     * proot command line, ending with {@code /bin/bash -i}.
+     */
+    public ShellSpec buildInteractiveShell(String workdir)
+            throws BackendUnavailableException {
+        SetupState state = setupState();
+        if (state != SetupState.READY) throw new BackendUnavailableException(state);
+        if (!EmbeddedRuntime.hasRuntimeLibraries(appContext)) {
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                throw new IllegalStateException(
+                    "Linux runtime is incomplete — run the setup from Settings first");
+            }
+            try {
+                ensureRuntimeLibraries();
+            } catch (Exception e) {
+                throw new IllegalStateException("Could not install runtime libraries", e);
+            }
+        }
+        makePrefixBinariesExecutable();
+
+        List<String> cmd = prootCommand(workdir, Arrays.asList("/bin/bash", "-i"));
+        String executable = cmd.get(0);
+        String[] argv = new String[cmd.size()];
+        argv[0] = "proot";
+        for (int i = 1; i < cmd.size(); i++) argv[i] = cmd.get(i);
+
+        // proot already chdirs to -w <guest workdir>; the host cwd only has to
+        // exist, so use the private files dir rather than a path on /sdcard.
+        String cwd = appContext.getFilesDir().getAbsolutePath();
+
+        // TerminalSession's native fork calls clearenv(), so start from the
+        // process environment (the Android linker relies on some of it) and
+        // then apply the Termux/proot overrides.
+        Map<String, String> merged = new java.util.LinkedHashMap<>(System.getenv());
+        merged.putAll(environmentOverrides());
+        String[] environment = new String[merged.size()];
+        int i = 0;
+        for (Map.Entry<String, String> entry : merged.entrySet()) {
+            environment[i++] = entry.getKey() + "=" + entry.getValue();
+        }
+        return new ShellSpec(executable, argv, environment, cwd);
     }
 
     /** Install proot's own shared-library dependencies if an old prefix lacks them. */
@@ -444,7 +512,10 @@ public class EmbeddedLinuxBackend implements ExecutionBackend {
             }
             ensureRuntimeLibraries();
         }
-        List<String> cmd = prootCommand(workdir, Arrays.asList("/bin/bash", "-l"));
+        // -i is required: without it bash treats stdin as a script, prints no
+        // prompt and does not echo, so the terminal looks like it ignores
+        // input even though the bytes reach the process.
+        List<String> cmd = prootCommand(workdir, Arrays.asList("/bin/bash", "-i"));
         ProcessBuilder pb = new ProcessBuilder(cmd);
         configureEnvironment(pb);
         pb.redirectErrorStream(true);

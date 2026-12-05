@@ -114,10 +114,16 @@ dependencies {
     // No on-device dexer: Java compiles and runs inside the Linux prefix
     // (javac + JRE), exactly like Python, Node and Clang. R8/D8 removed.
 
-    // Real terminal emulator (jackpal emulatorview).
-    // Pure-Java VT100 emulator: TermSession accepts custom in/out streams,
-    // so no subprocess/PTY is required for in-process program execution.
+    // Persistent terminal for the Run tab: a pure-Java VT100 screen fed by the
+    // program's own stdin/stdout streams (no PTY, since the program is a child
+    // of this process started through proot).
     implementation 'com.github.jackpal.Android-Terminal-Emulator:emulatorview:v1.0.70'
+
+    // Real PTY terminal (the same emulator Termux uses). terminal-emulator
+    // ships libtermux.so, which creates a pseudo-terminal and execs proot, so
+    // bash gets a real tty: prompt, echo, line editing and job control all work.
+    implementation 'com.github.termux.termux-app:terminal-emulator:v0.118.1'
+    implementation 'com.github.termux.termux-app:terminal-view:v0.118.1'
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20231013'

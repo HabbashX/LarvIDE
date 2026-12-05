@@ -8,6 +8,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
 
 import jackpal.androidterm.emulatorview.EmulatorView;
 import jackpal.androidterm.emulatorview.TermSession;
@@ -42,12 +43,37 @@ public class SafeEmulatorView extends EmulatorView {
      */
     @Override
     public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+        // Let EmulatorView build the connection first; it sets TYPE_NULL for
+        // raw mode. This view is always cooked, so a normal text field is what
+        // the IME needs to show a keyboard.
+        InputConnection connection = super.onCreateInputConnection(outAttrs);
         outAttrs.inputType = InputType.TYPE_CLASS_TEXT
             | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_ENTER_ACTION
             | EditorInfo.IME_FLAG_NO_FULLSCREEN;
         outAttrs.label = "Terminal";
-        return super.onCreateInputConnection(outAttrs);
+        return connection;
+    }
+
+    /**
+     * Open the soft keyboard. Focus alone is not enough: Android only shows
+     * the IME when showSoftInput() is called, and the first attempt can race
+     * with the window becoming visible, so retry once after layout.
+     */
+    public void showSoftKeyboard() {
+        if (!inputEnabled || !isScreenAlive()) return;
+        requestFocus();
+        InputMethodManager imm = (InputMethodManager) getContext()
+            .getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm == null) return;
+        imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+        // Some IMEs ignore the first request while the view is still being
+        // attached or the window is not focused yet.
+        postDelayed(() -> {
+            if (inputEnabled && isScreenAlive() && isFocused() && hasWindowFocus()) {
+                imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+            }
+        }, 120);
     }
 
     public void setInputEnabled(boolean enabled) {
@@ -59,7 +85,11 @@ public class SafeEmulatorView extends EmulatorView {
         if (!isScreenAlive()) {
             return false;
         }
-        if (inputEnabled) {
+        if (inputEnabled && ev.getActionMasked() == MotionEvent.ACTION_UP) {
+            // Tapping the terminal is the natural way to start typing, so
+            // bring the keyboard up here instead of relying on initial focus.
+            showSoftKeyboard();
+        } else if (inputEnabled) {
             requestFocus();
         }
         return super.onTouchEvent(ev);

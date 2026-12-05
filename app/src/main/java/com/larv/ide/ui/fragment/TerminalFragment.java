@@ -1,11 +1,13 @@
 package com.larv.ide.ui.fragment;
 
-import android.annotation.SuppressLint;
+import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.util.Log;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
@@ -17,43 +19,149 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.larv.ide.R;
-import com.larv.ide.infrastructure.terminal.EmbeddedLinuxSession;
-import com.larv.ide.infrastructure.terminal.EmbeddedShellSession;
-import com.larv.ide.ui.view.SafeEmulatorView;
+import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend;
+import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime;
+import com.termux.terminal.TerminalSession;
+import com.termux.terminal.TerminalSessionClient;
+import com.termux.view.TerminalView;
+import com.termux.view.TerminalViewClient;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 
-import jackpal.androidterm.emulatorview.ColorScheme;
-import jackpal.androidterm.emulatorview.TermSession;
-
+/**
+ * Real PTY terminal: Termux's terminal-emulator creates a pseudo-terminal and
+ * runs the embedded bash through proot inside it. Because the shell owns a tty,
+ * prompt rendering, echo, line editing, Ctrl-C and job control all behave like a
+ * desktop terminal instead of a pair of anonymous pipes.
+ */
 public class TerminalFragment extends Fragment {
 
-    private static final ColorScheme DARK_SCHEME = new ColorScheme(
-        0xFFBCBEC4, 0xFF141517, 0xFF141517, 0xFF56A8F5);
+    private static final String TAG = "TerminalFragment";
+    private static final int TRANSCRIPT_ROWS = 5000;
 
     private static final String[] EXTRA_KEYS = {
-        "Ctrl", "Esc", "Tab", "Paste", "↑", "↓", "←", "→", "-", "/", "|", "~"
+        "Ctrl", "Esc", "Tab", "Paste", "\u2191", "\u2193", "\u2190", "\u2192",
+        "-", "/", "|", "~"
     };
 
     private FrameLayout terminalContainer;
     private TextView emptyView;
     private android.widget.HorizontalScrollView extraKeysBar;
-    private SafeEmulatorView terminalView;
-    private EmbeddedShellSession shellSession;
-    private EmbeddedLinuxSession linuxSession;
-    private TermSession activeSession;
+    private TerminalView terminalView;
+    private TerminalSession session;
+
     private File pendingWorkdir;
+    private File requestedWorkdir;
     private boolean startPending = false;
 
-    // Item 5: working directory per terminal (remember last cd)
-    private String lastWorkdir;
+    private boolean ctrlPressed;
+    private boolean altPressed;
+    private boolean shiftPressed;
 
-    // Item 4: terminal scrollback capture
-    private final StringBuilder scrollback = new StringBuilder();
-    private static final int SCROLLBACK_MAX = 20000; // cap at ~20k chars
+    private final TerminalSessionClient sessionClient = new TerminalSessionClient() {
+        // Called from the PTY reader thread whenever new output arrives. Without
+        // repainting here the terminal only refreshes when the view is re-laid
+        // out (e.g. after switching tabs), which looks like "input is delayed".
+        @Override public void onTextChanged(TerminalSession changedSession) {
+            final TerminalView view = terminalView;
+            if (view != null) view.post(view::onScreenUpdated);
+        }
 
-    // Item 5: line buffer for tracking "cd" commands
-    private final StringBuilder lineBuffer = new StringBuilder();
+        @Override public void onTitleChanged(TerminalSession changedSession) { }
+
+        @Override public void onSessionFinished(TerminalSession finishedSession) {
+            Log.d(TAG, "Shell exited with status " + finishedSession.getExitStatus());
+            final TerminalView view = terminalView;
+            if (view != null) view.post(view::onScreenUpdated);
+        }
+
+        @Override public void onCopyTextToClipboard(TerminalSession changedSession, String text) {
+            ClipboardManager cm = (ClipboardManager) requireContext()
+                .getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("terminal", text));
+        }
+
+        @Override public void onPasteTextFromClipboard(TerminalSession changedSession) {
+            pasteFromClipboard();
+        }
+
+        @Override public void onBell(TerminalSession changedSession) { }
+
+        @Override public void onColorsChanged(TerminalSession changedSession) { }
+
+        @Override public void onTerminalCursorStateChange(boolean state) { }
+
+        @Override public Integer getTerminalCursorStyle() { return null; }
+
+        @Override public void logError(String tag, String message) { Log.e(tag, message); }
+        @Override public void logWarn(String tag, String message) { Log.w(tag, message); }
+        @Override public void logInfo(String tag, String message) { Log.i(tag, message); }
+        @Override public void logDebug(String tag, String message) { Log.d(tag, message); }
+        @Override public void logVerbose(String tag, String message) { Log.v(tag, message); }
+
+        @Override public void logStackTraceWithMessage(String tag, String message, Exception e) {
+            Log.e(tag, message, e);
+        }
+
+        @Override public void logStackTrace(String tag, Exception e) {
+            Log.e(tag, "terminal error", e);
+        }
+    };
+
+    private final TerminalViewClient viewClient = new TerminalViewClient() {
+        @Override public float onScale(float scale) { return 1f; }
+
+        @Override public void onSingleTapUp(MotionEvent event) {
+            showSoftKeyboard();
+        }
+
+        @Override public boolean shouldBackButtonBeMappedToEscape() { return false; }
+
+        @Override public boolean shouldEnforceCharBasedInput() { return true; }
+
+        @Override public boolean shouldUseCtrlSpaceWorkaround() { return false; }
+
+        @Override public boolean isTerminalViewSelected() { return true; }
+
+        @Override public void copyModeChanged(boolean copyMode) { }
+
+        @Override public boolean onKeyDown(int keyCode, KeyEvent event, TerminalSession s) {
+            return false;
+        }
+
+        @Override public boolean onKeyUp(int keyCode, KeyEvent event) { return false; }
+
+        @Override public boolean onLongPress(MotionEvent event) { return false; }
+
+        @Override public boolean readControlKey() { return ctrlPressed; }
+
+        @Override public boolean readAltKey() { return altPressed; }
+
+        @Override public boolean readShiftKey() { return shiftPressed; }
+
+        @Override public boolean readFnKey() { return false; }
+
+        @Override public boolean onCodePoint(int codePoint, boolean ctrlDown, TerminalSession s) {
+            return false;
+        }
+
+        @Override public void onEmulatorSet() { }
+
+        @Override public void logError(String tag, String message) { Log.e(tag, message); }
+        @Override public void logWarn(String tag, String message) { Log.w(tag, message); }
+        @Override public void logInfo(String tag, String message) { Log.i(tag, message); }
+        @Override public void logDebug(String tag, String message) { Log.d(tag, message); }
+        @Override public void logVerbose(String tag, String message) { Log.v(tag, message); }
+
+        @Override public void logStackTraceWithMessage(String tag, String message, Exception e) {
+            Log.e(tag, message, e);
+        }
+
+        @Override public void logStackTrace(String tag, Exception e) {
+            Log.e(tag, "terminal error", e);
+        }
+    };
 
     @Nullable
     @Override
@@ -68,117 +176,108 @@ public class TerminalFragment extends Fragment {
         emptyView = view.findViewById(R.id.terminalEmpty);
         terminalContainer = view.findViewById(R.id.terminalContainer);
         extraKeysBar = view.findViewById(R.id.terminalExtraKeys);
+        emptyView.setOnClickListener(v -> openSession(requestedWorkdir));
         if (startPending) {
             startPending = false;
             openSession(pendingWorkdir);
         }
     }
 
+    /** True when a shell is already running, so callers can avoid restarting it. */
+    public boolean hasSession() {
+        return session != null && session.isRunning();
+    }
+
     public void openSession(@Nullable File workingDirectory) {
+        requestedWorkdir = workingDirectory;
         if (terminalContainer == null) {
             pendingWorkdir = workingDirectory;
             startPending = true;
             return;
         }
-        if (!com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime.isEmbeddedReady(requireContext())) {
+        if (!EmbeddedRuntime.isEmbeddedReady(requireContext())) {
             closeSession();
             terminalContainer.setVisibility(View.GONE);
             emptyView.setVisibility(View.VISIBLE);
-            emptyView.setText("Linux runtime not installed.\\n\\n"
-                + "Download it from Settings → Linux Environment "
+            emptyView.setText("Linux runtime not installed.\n\n"
+                + "Download it from Settings \u2192 Linux Environment "
                 + "to open a real Linux terminal.");
             return;
         }
-        // Item 5: restore last working directory for this project
-        String projectKey = workingDirectory != null
-            ? workingDirectory.getAbsolutePath() : "default";
-        SharedPreferences prefs = requireContext().getSharedPreferences(
-            "larv_terminal", Context.MODE_PRIVATE);
-        String savedWorkdir = prefs.getString("workdir_" + projectKey, null);
-        File effectiveWorkdir = savedWorkdir != null
-            ? new File(savedWorkdir) : workingDirectory;
-        // Item 4: restore scrollback
-        String savedScrollback = prefs.getString("scrollback_" + projectKey, null);
-        if (savedScrollback != null && !savedScrollback.isEmpty()) {
-            scrollback.setLength(0);
-            scrollback.append(savedScrollback);
-        }
 
-        // Reuse a still-running shell instead of killing it on every open.
-        if (activeSession != null && isSessionAlive()) {
+        // Reuse the running shell instead of killing it on every tab switch.
+        if (session != null && session.isRunning()) {
             emptyView.setVisibility(View.GONE);
             terminalContainer.setVisibility(View.VISIBLE);
-            if (terminalView == null || terminalView.getParent() == null) {
-                attachView(activeSession);
-            }
-            if (terminalView != null) focusTerminal(terminalView);
             showExtraKeysBar();
+            focusTerminal();
             return;
         }
+
         closeSession();
-        emptyView.setVisibility(View.GONE);
-        terminalContainer.setVisibility(View.VISIBLE);
+        File workdir = workingDirectory != null && workingDirectory.isDirectory()
+            ? workingDirectory : requireContext().getFilesDir();
 
-        TermSession session = newEmbeddedSession(effectiveWorkdir);
-
-        attachView(session);
-        showExtraKeysBar();
-
-        // Item 5: save workdir for next time
-        if (effectiveWorkdir != null) {
-            prefs.edit().putString("workdir_" + projectKey,
-                effectiveWorkdir.getAbsolutePath()).apply();
+        TerminalSession created;
+        try {
+            EmbeddedLinuxBackend backend = new EmbeddedLinuxBackend(requireContext());
+            EmbeddedLinuxBackend.ShellSpec spec = backend.buildInteractiveShell(
+                workdir.getAbsolutePath());
+            created = new TerminalSession(spec.executable, spec.workingDirectory,
+                spec.argv, spec.environment, TRANSCRIPT_ROWS, sessionClient);
+        } catch (Exception e) {
+            Log.e(TAG, "Could not start terminal", e);
+            terminalContainer.setVisibility(View.GONE);
+            emptyView.setVisibility(View.VISIBLE);
+            emptyView.setText("Could not start the Linux shell.\n\n"
+                + e.getMessage());
+            return;
         }
-        // Item 4: save scrollback
-        prefs.edit().putString("scrollback_" + projectKey, scrollback.toString()).apply();
-    }
 
-    private void attachView(TermSession session) {
-        SafeEmulatorView view = new SafeEmulatorView(requireContext(), session,
-            getResources().getDisplayMetrics());
+        TerminalView view = new TerminalView(requireContext(), null);
+        // TerminalView is a plain View and is not focusable by default, so the
+        // IME would never attach to it. Make it behave like an editable field.
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(true);
+        view.setClickable(true);
+        view.setTerminalViewClient(viewClient);
         view.setTextSize(13);
-        view.setUseCookedIME(true);
-        view.setColorScheme(DARK_SCHEME);
-
         terminalContainer.addView(view, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         terminalView = view;
-        focusTerminal(view);
+
+        session = created;
+        view.attachSession(created);
+
+        emptyView.setVisibility(View.GONE);
+        terminalContainer.setVisibility(View.VISIBLE);
+        showExtraKeysBar();
+        focusTerminal();
     }
 
-    /** Focus and raise the keyboard once the view is actually in the window. */
-    private void focusTerminal(SafeEmulatorView view) {
+    private void focusTerminal() {
+        TerminalView view = terminalView;
+        if (view == null) return;
         view.post(() -> {
             if (terminalView != view || view.getParent() == null) return;
             view.requestFocus();
-            InputMethodManager imm = (InputMethodManager) requireContext()
-                .getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
+            showSoftKeyboard();
         });
     }
 
-    private boolean isSessionAlive() {
-        if (linuxSession != null) return linuxSession.isAlive();
-        return activeSession != null;
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private TermSession newEmbeddedSession(@Nullable File workingDirectory) {
-        // Prefer embedded Linux bash (no external app); toybox fallback inside.
-        linuxSession = new EmbeddedLinuxSession(requireContext(), workingDirectory,
-            new EmbeddedLinuxSession.OutputListener() {
-                @Override public void onOutput(byte[] data, int len) {
-                    // Item 4: capture terminal output for scrollback persistence
-                    String chunk = new String(data, 0, len,
-                        java.nio.charset.StandardCharsets.UTF_8);
-                    scrollback.append(chunk);
-                    if (scrollback.length() > SCROLLBACK_MAX) {
-                        scrollback.delete(0, scrollback.length() - SCROLLBACK_MAX);
-                    }
-                }
-            });
-        activeSession = linuxSession.getSession();
-        return activeSession;
+    private void showSoftKeyboard() {
+        TerminalView view = terminalView;
+        if (view == null || getContext() == null) return;
+        view.requestFocus();
+        InputMethodManager imm = (InputMethodManager) requireContext()
+            .getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm == null) return;
+        imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
+        view.postDelayed(() -> {
+            if (terminalView == view && view.hasWindowFocus()) {
+                imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
+            }
+        }, 120);
     }
 
     private void showExtraKeysBar() {
@@ -205,116 +304,63 @@ public class TerminalFragment extends Fragment {
     }
 
     private void sendExtraKey(String key) {
-        if (activeSession == null) return;
-        try {
-            switch (key) {
-                case "Ctrl":
-                    if (terminalView != null) terminalView.sendControlKey();
-                    break;
-                case "Esc": activeSession.write(new byte[]{27}, 0, 1); break;
-                case "Tab": activeSession.write(new byte[]{'\t'}, 0, 1); break;
-                case "Paste": pasteFromClipboard(); break;
-                case "↑": activeSession.write(new byte[]{27, '[', 'A'}, 0, 3); break;
-                case "↓": activeSession.write(new byte[]{27, '[', 'B'}, 0, 3); break;
-                case "→": activeSession.write(new byte[]{27, '[', 'C'}, 0, 3); break;
-                case "←": activeSession.write(new byte[]{27, '[', 'D'}, 0, 3); break;
-                default: {
-                    activeSession.write(key);
-                    // Item 5: track cd commands from typed input
-                    char c = key.charAt(0);
-                    if (c == '\n' || c == '\r') {
-                        String line = lineBuffer.toString().trim();
-                        if (line.startsWith("cd ")) {
-                            saveWorkdir(line.substring(3).trim());
-                        }
-                        lineBuffer.setLength(0);
-                    } else {
-                        lineBuffer.append(c);
-                    }
-                    break;
-                }
-            }
-        } catch (Exception ignored) {
+        switch (key) {
+            case "Ctrl":
+                ctrlPressed = !ctrlPressed;
+                break;
+            case "Esc":
+                write("\u001b");
+                break;
+            case "Tab":
+                write("\t");
+                break;
+            case "Paste":
+                pasteFromClipboard();
+                break;
+            case "\u2191": write("\u001b[A"); break;
+            case "\u2193": write("\u001b[B"); break;
+            case "\u2192": write("\u001b[C"); break;
+            case "\u2190": write("\u001b[D"); break;
+            default: write(key); break;
         }
+        if (terminalView != null) terminalView.requestFocus();
     }
 
-    /** Item 5: save the working directory after a `cd` command. */
-    private void saveWorkdir(String target) {
-        if (target == null || target.isEmpty()) return;
-        File resolved = new File(target);
-        if (!resolved.isAbsolute()) {
-            File base = pendingWorkdir != null ? pendingWorkdir :
-                new File(requireContext().getFilesDir(), "home");
-            resolved = new File(base, target);
-        }
-        String projectKey = pendingWorkdir != null
-            ? pendingWorkdir.getAbsolutePath() : "default";
-        SharedPreferences prefs = requireContext().getSharedPreferences(
-            "larv_terminal", Context.MODE_PRIVATE);
-        prefs.edit().putString("workdir_" + projectKey,
-            resolved.getAbsolutePath()).apply();
-        pendingWorkdir = resolved;
+    private void write(String text) {
+        TerminalSession s = session;
+        if (s == null) return;
+        byte[] data = text.getBytes(StandardCharsets.UTF_8);
+        s.write(data, 0, data.length);
     }
 
-    /** Item 1: paste clipboard contents into the terminal. */
     private void pasteFromClipboard() {
-        if (activeSession == null) return;
+        if (getContext() == null) return;
         ClipboardManager cm = (ClipboardManager) requireContext()
             .getSystemService(Context.CLIPBOARD_SERVICE);
-        android.content.ClipData clip = cm.getPrimaryClip();
+        ClipData clip = cm == null ? null : cm.getPrimaryClip();
         if (clip == null || clip.getItemCount() == 0) return;
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < clip.getItemCount(); i++) {
-            android.content.ClipData.Item item = clip.getItemAt(i);
+            ClipData.Item item = clip.getItemAt(i);
             if (item.getText() != null) sb.append(item.getText());
             else if (item.getUri() != null) sb.append(item.getUri().toString());
         }
-        if (sb.length() == 0) return;
-        try {
-            byte[] data = sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            activeSession.write(data, 0, data.length);
-        } catch (Exception ignored) {
-        }
+        if (sb.length() > 0) write(sb.toString());
     }
 
     private void closeSession() {
-        // Item 4: persist scrollback before destroying
-        String projectKey = pendingWorkdir != null
-            ? pendingWorkdir.getAbsolutePath() : "default";
-        SharedPreferences prefs = requireContext().getSharedPreferences(
-            "larv_terminal", Context.MODE_PRIVATE);
-        prefs.edit().putString("scrollback_" + projectKey, scrollback.toString()).apply();
-
         if (terminalView != null && terminalView.getParent() != null) {
             ((ViewGroup) terminalView.getParent()).removeView(terminalView);
         }
         terminalView = null;
-        activeSession = null;
-        if (linuxSession != null) {
-            linuxSession.destroy();
-            linuxSession = null;
-        }
-        if (shellSession != null) {
-            shellSession.destroy();
-            shellSession = null;
+        if (session != null) {
+            try {
+                if (session.isRunning()) session.finishIfRunning();
+            } catch (Exception ignored) {
+            }
+            session = null;
         }
         if (extraKeysBar != null) extraKeysBar.setVisibility(View.GONE);
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        if (terminalView != null) {
-            terminalView.onResume();
-        }
-    }
-
-    @Override
-    public void onPause() {
-        if (terminalView != null) {
-            terminalView.onPause();
-        }
-        super.onPause();
     }
 
     @Override
