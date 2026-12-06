@@ -98,6 +98,9 @@ public class MainActivity extends AppCompatActivity
     private FrameLayout editorContainer;
     View noEditorPlaceholder;
     View welcomeView;
+    private android.widget.TextView welcomeInstallStatus;
+    private android.widget.ProgressBar welcomeInstallProgress;
+    private com.google.android.material.button.MaterialButton btnWelcomeInstall;
     TabLayout tabLayout;
     private ImageButton newTabButton;
     private ImageButton btnSplitEditor;
@@ -377,6 +380,7 @@ public class MainActivity extends AppCompatActivity
                                       android.widget.TextView status,
                                       android.widget.Button downloadBtn,
                                       AlertDialog dialog) {
+        com.larv.ide.infrastructure.logging.AppLog.i("Runtime", "Linux environment install started");
         downloadBtn.setEnabled(false);
         downloadBtn.setVisibility(View.GONE);
         progress.setVisibility(View.VISIBLE);
@@ -388,7 +392,7 @@ public class MainActivity extends AppCompatActivity
             new com.larv.ide.infrastructure.run.backend.embedded.PrefixInstaller.Listener() {
                 @Override public void onProgress(String stage, int percent) {
                     runOnUiThread(() -> {
-                        if (!dialog.isShowing()) return;
+                        if (dialog != null && !dialog.isShowing()) return;
                         status.setText(stage);
                         if (percent > 0) {
                             progress.setIndeterminate(false);
@@ -398,19 +402,24 @@ public class MainActivity extends AppCompatActivity
                 }
                 @Override public void onComplete() {
                     runOnUiThread(() -> {
+                        com.larv.ide.infrastructure.logging.AppLog.i("Runtime",
+                            "Linux environment installed");
                         runtimeGateShowing = false;
                         ProjectManager.setCppEnabled(true);
                         statusText.setText("Linux runtime ready");
                         Toast.makeText(MainActivity.this,
                             "Linux runtime ready", Toast.LENGTH_LONG).show();
-                        if (dialog.isShowing()) dialog.dismiss();
+                        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+                        refreshWelcomeRuntime();
                         // Never drag someone who picked "Skip for now" into setup.
                         if (!runtimeGateSkipped) maybeShowSetupWizard();
                     });
                 }
                 @Override public void onError(String message) {
+                    com.larv.ide.infrastructure.logging.AppLog.e("Runtime",
+                        "Linux environment install failed: " + message);
                     runOnUiThread(() -> {
-                        if (!dialog.isShowing()) return;
+                        if (dialog != null && !dialog.isShowing()) return;
                         progress.setVisibility(View.GONE);
                         status.setText("Download failed: " + message);
                         status.setTextColor(
@@ -423,6 +432,36 @@ public class MainActivity extends AppCompatActivity
             });
     }
 
+    /**
+     * Reflects the mandatory Linux environment on the welcome page: ready,
+     * required (with the download action) or unsupported.
+     */
+    private void refreshWelcomeRuntime() {
+        if (welcomeInstallStatus == null) return;
+        boolean ready =
+            com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime
+                .isEmbeddedReady(this);
+        boolean arm64 =
+            com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime.isArm64();
+        if (ready) {
+            welcomeInstallStatus.setText("Installed · ready");
+            welcomeInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.success));
+            btnWelcomeInstall.setVisibility(View.GONE);
+            welcomeInstallProgress.setVisibility(View.GONE);
+        } else if (!arm64) {
+            welcomeInstallStatus.setText("Not supported on this device (arm64 required)");
+            welcomeInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.error));
+            btnWelcomeInstall.setVisibility(View.GONE);
+            welcomeInstallProgress.setVisibility(View.GONE);
+        } else {
+            welcomeInstallStatus.setText("Not installed · required");
+            welcomeInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.warning));
+            btnWelcomeInstall.setVisibility(View.VISIBLE);
+            btnWelcomeInstall.setEnabled(true);
+            btnWelcomeInstall.setText("Download Linux environment");
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -432,6 +471,7 @@ public class MainActivity extends AppCompatActivity
         ProjectManager.setCppEnabled(
             com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime.isEmbeddedReady(this));
         enforceRuntimeGate();
+        refreshWelcomeRuntime();
         refreshFilesChangedByAgent();
         if (fullScreen) {
             WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
@@ -601,6 +641,12 @@ public class MainActivity extends AppCompatActivity
         editorContainer = findViewById(R.id.editorContainer);
         noEditorPlaceholder = findViewById(R.id.noEditorPlaceholder);
         welcomeView = findViewById(R.id.welcomeView);
+        welcomeInstallStatus = findViewById(R.id.welcomeInstallStatus);
+        welcomeInstallProgress = findViewById(R.id.welcomeInstallProgress);
+        btnWelcomeInstall = findViewById(R.id.btnWelcomeInstall);
+        btnWelcomeInstall.setOnClickListener(v -> startEmbeddedInstall(
+            welcomeInstallProgress, welcomeInstallStatus, btnWelcomeInstall, null));
+        refreshWelcomeRuntime();
         tabLayout = findViewById(R.id.tabLayout);
         newTabButton = findViewById(R.id.newTabButton);
         btnSplitEditor = findViewById(R.id.btnSplitEditor);
