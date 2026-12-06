@@ -68,6 +68,8 @@ public final class AgentEngine {
     public void run(AgentSession session, AgentConfig config, AgentStore store,
                     Listener listener, AtomicBoolean cancelled) {
         int maxOut = 4096;
+        com.larv.ide.infrastructure.logging.AppLog.i("Agent",
+            "Run started: " + config.model + " in " + session.projectPath);
         try {
             int steps = 0;
             while (!cancelled.get()) {
@@ -76,6 +78,8 @@ public final class AgentEngine {
                     break;
                 }
                 steps++;
+                com.larv.ide.infrastructure.logging.AppLog.d("Agent",
+                    "Turn " + steps + " (" + session.messages.size() + " messages)");
 
                 AgentProvider provider = config.provider;
                 AgentClient client = provider.usesAnthropicProtocol()
@@ -214,6 +218,9 @@ public final class AgentEngine {
                         result = "Error: " + e.getMessage();
                     }
                     boolean isError = result.startsWith("Error:");
+                    com.larv.ide.infrastructure.logging.AppLog.i("Agent",
+                        call.name + (isError ? " failed" : " ok") + " ("
+                            + (result == null ? 0 : result.length()) + " chars)");
                     AgentMessage toolMsg =
                         AgentMessage.toolResult(call.id, call.name, result, isError);
                     synchronized (session.messages) {
@@ -229,10 +236,12 @@ public final class AgentEngine {
             }
         } catch (Exception e) {
             String msg = e.getMessage();
+            com.larv.ide.infrastructure.logging.AppLog.e("Agent", "Run error", e);
             listener.onError(msg == null || msg.isEmpty()
                 ? e.getClass().getSimpleName() : msg);
         } finally {
             activeClient = null;
+            com.larv.ide.infrastructure.logging.AppLog.i("Agent", "Run finished");
             listener.onFinished();
         }
     }

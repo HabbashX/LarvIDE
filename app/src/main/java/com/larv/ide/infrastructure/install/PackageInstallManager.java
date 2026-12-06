@@ -209,6 +209,8 @@ public final class PackageInstallManager {
         job.detail = "Starting…";
         job.percent = 0;
         notifyDispatch();
+        com.larv.ide.infrastructure.logging.AppLog.i("Packages",
+            "Install started: " + job.getPackages() + " (" + job.getTitle() + ")");
         EmbeddedLinuxBackend target = backend;
         if (target == null) {
             fail(job, "Linux runtime is not ready");
@@ -223,7 +225,11 @@ public final class PackageInstallManager {
             } else {
                 exit = installer.install(
                     job.getPackages(),
-                    job::appendLog,
+                    line -> {
+                        job.appendLog(line);
+                        com.larv.ide.infrastructure.logging.AppLog.i("Packages",
+                            line.trim());
+                    },
                     (percent, label) -> {
                         job.percent = Math.max(0, Math.min(100, percent));
                         job.detail = label;
@@ -231,6 +237,8 @@ public final class PackageInstallManager {
                     });
             }
             if (exit != 0) {
+                com.larv.ide.infrastructure.logging.AppLog.w("Packages",
+                    "dpkg exited " + exit + " for " + job.getPackages());
                 job.state = State.FAILED;
                 job.detail = "Finished with errors (exit " + exit + ")";
                 notifyDispatch();
@@ -264,6 +272,7 @@ public final class PackageInstallManager {
                 : (job.getPackages().size() == 1
                     ? job.getPackages().get(0) + " installed"
                     : job.getPackages().size() + " packages installed");
+            com.larv.ide.infrastructure.logging.AppLog.i("Packages", job.detail);
             markInstalled(job);
         } catch (Exception e) {
             Log.w(TAG, "Install failed for " + job.getPackages(), e);
@@ -311,6 +320,8 @@ public final class PackageInstallManager {
         job.state = State.FAILED;
         job.detail = "Failed: " + message;
         job.appendLog(job.detail);
+        com.larv.ide.infrastructure.logging.AppLog.e("Packages",
+            job.getTitle() + " failed: " + message);
         notifyDispatch();
     }
 

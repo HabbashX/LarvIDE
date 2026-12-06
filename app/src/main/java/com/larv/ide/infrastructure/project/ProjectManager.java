@@ -329,6 +329,8 @@ public class ProjectManager {
     }
 
     public void openProject(Project project) {
+        com.larv.ide.infrastructure.logging.AppLog.i("Project",
+            "Opened " + project.getName() + " at " + project.getPath());
         executor.execute(() -> {
             currentProject = project;
             List<FileNode> rootNodes = buildFileTree(project.getRootDir());
@@ -340,6 +342,7 @@ public class ProjectManager {
     }
 
     public void closeProject() {
+        com.larv.ide.infrastructure.logging.AppLog.i("Project", "Project closed");
         currentProject = null;
         if (listener != null) {
             listener.onProjectClosed();

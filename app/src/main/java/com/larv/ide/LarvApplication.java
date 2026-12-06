@@ -11,6 +11,7 @@ public class LarvApplication extends MultiDexApplication {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        com.larv.ide.infrastructure.logging.AppLog.init(this);
         if (com.larv.ide.BuildConfig.DEBUG) {
             android.os.StrictMode.setThreadPolicy(new android.os.StrictMode.ThreadPolicy.Builder()
                 .detectDiskReads()

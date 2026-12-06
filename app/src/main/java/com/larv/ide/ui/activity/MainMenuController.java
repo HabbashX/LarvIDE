@@ -130,6 +130,9 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_settings) {
             activity.showSettingsDialog();
             return true;
+        } else if (itemId == R.id.menu_logs) {
+            com.larv.ide.ui.dialog.LogsDialog.show(activity);
+            return true;
         } else if (itemId == R.id.menu_language_servers) {
             activity.showLanguageServersDialog();
             return true;
