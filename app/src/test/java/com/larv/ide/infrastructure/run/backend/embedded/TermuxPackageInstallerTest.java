@@ -39,4 +39,45 @@ public class TermuxPackageInstallerTest {
             .get("libandroid-support");
         assertTrue(lib.depends.contains("libc++"));
     }
+
+    @Test
+    public void stripConstraintKeepsNamesAfterSeparators() {
+        assertEquals("libandroid-shmem",
+            TermuxPackageInstaller.stripConstraint(" libandroid-shmem"));
+        assertEquals("libc++",
+            TermuxPackageInstaller.stripConstraint(" libc++ (>= 26)"));
+        assertEquals("openjdk-17",
+            TermuxPackageInstaller.stripConstraint("openjdk-17"));
+        assertEquals("", TermuxPackageInstaller.stripConstraint(""));
+    }
+
+    @Test
+    public void dependencyPlanIncludesEveryDependency() {
+        String index =
+            "Package: app\n"
+                + "Depends: liba, libb (>= 2), virtual | libc\n"
+                + "Filename: pool/app.deb\n\n"
+                + "Package: liba\n"
+                + "Depends: libc\n"
+                + "Filename: pool/liba.deb\n\n"
+                + "Package: libb\n"
+                + "Filename: pool/libb.deb\n\n"
+                + "Package: libc\n"
+                + "Filename: pool/libc.deb\n\n";
+        Map<String, TermuxPackageInstaller.Pkg> packages =
+            TermuxPackageInstaller.parseIndex(index);
+        java.util.LinkedHashSet<TermuxPackageInstaller.Pkg> plan =
+            new java.util.LinkedHashSet<>();
+        TermuxPackageInstaller.collect("app", packages,
+            new java.util.HashSet<>(), plan, new java.util.HashSet<>(), null, 0);
+
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (TermuxPackageInstaller.Pkg pkg : plan) names.add(pkg.getName());
+        assertTrue("plain dependency planned: " + names, names.contains("liba"));
+        assertTrue("versioned dependency planned: " + names, names.contains("libb"));
+        assertTrue("alternative dependency planned: " + names, names.contains("libc"));
+        assertTrue("requested package planned: " + names, names.contains("app"));
+        assertTrue("dependencies come before their dependant",
+            names.indexOf("libc") < names.indexOf("app"));
+    }
 }

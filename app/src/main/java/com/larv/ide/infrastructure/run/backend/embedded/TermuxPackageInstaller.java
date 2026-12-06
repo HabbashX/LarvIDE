@@ -217,7 +217,7 @@ public final class TermuxPackageInstaller {
     }
 
     /** Recursively add dependencies before their dependants (post-order). */
-    private static void collect(String rawName, Map<String, Pkg> available,
+    static void collect(String rawName, Map<String, Pkg> available,
                                 Set<String> installed, LinkedHashSet<Pkg> plan,
                                 Set<String> visiting, Listener listener, int depth) {
         String name = stripConstraint(rawName);
@@ -306,9 +306,20 @@ public final class TermuxPackageInstaller {
         return colon < 0 ? "" : line.substring(colon + 1).trim();
     }
 
-    private static String stripConstraint(String dep) {
-        int paren = dep.indexOf('(');
-        String name = paren < 0 ? dep : dep.substring(0, paren);
+    /**
+     * "libfoo (>= 1.2)" -> "libfoo".
+     *
+     * <p>Dependency lists separate entries with ", ", so the leading space
+     * must be trimmed <em>before</em> the character filter. Filtering first
+     * matches the space at index 0 and deletes the whole name, which silently
+     * dropped every dependency after the first one and left packages
+     * unconfigured after {@code dpkg -i}.
+     */
+    static String stripConstraint(String dep) {
+        if (dep == null) return "";
+        String trimmed = dep.trim();
+        int paren = trimmed.indexOf('(');
+        String name = paren < 0 ? trimmed : trimmed.substring(0, paren);
         return name.replaceAll("[^a-zA-Z0-9+.-].*$", "").trim();
     }
 
