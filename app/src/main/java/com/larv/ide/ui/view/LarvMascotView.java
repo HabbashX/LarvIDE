@@ -80,25 +80,28 @@ public class LarvMascotView extends WebView {
 
     private String buildHtml() {
         String svg = readAsset("larv_agent.svg");
-        if (Motion.reduced(getContext())) {
-            svg = svg.replaceAll("<animate[^>]*/>", "")
-                .replaceAll("<animateTransform[^>]*/>", "");
-        }
+        // Drive the character with CSS instead of SMIL: WebView support for
+        // <animate> varies and when it is off the eye overlays stay opaque,
+        // hiding the eyes entirely. Removing the SMIL nodes and the overlay
+        // rects leaves a clean static character that CSS animates everywhere.
+        svg = svg.replaceAll("<animate[^>]*/>", "")
+            .replaceAll("<animateTransform[^>]*/>", "")
+            .replaceAll("<rect fill=\"#8B5CF6\"[\\s\\S]*?</rect>", "");
+        boolean motion = !Motion.reduced(getContext());
         return "<html><head><meta name=\"viewport\" content=\"width=device-width, "
             + "initial-scale=1\"><style>"
             + "html,body{margin:0;padding:0;background:transparent;height:100%;overflow:hidden}"
             + "body{background:radial-gradient(circle at 50% 56%,"
             + "rgba(139,92,246,.22),rgba(139,92,246,.06) 42%,transparent 68%)}"
             + "#larvWrap{width:100%;height:100%;display:flex;align-items:center;"
-            + "justify-content:center;animation:larvIn .5s ease-out}"
+            + "justify-content:center}"
             + "svg{width:100%!important;height:100%!important;"
             + "filter:drop-shadow(0 0 6px rgba(139,92,246,.45))}"
+            + (motion ? motionCss() : "")
             + "#larvWrap.thinking{animation:larvSway 2.6s ease-in-out infinite}"
             + "#larvWrap.writing{animation:larvBob .45s ease-in-out infinite}"
             + "#larvWrap.done{animation:larvPop .6s ease-out}"
             + "#larvWrap.error{animation:larvShake .45s ease-in-out 2}"
-            + "@keyframes larvIn{0%{transform:scale(.82);opacity:0}"
-            + "100%{transform:scale(1);opacity:1}}"
             + "@keyframes larvSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}"
             + "@keyframes larvBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}"
             + "@keyframes larvPop{0%{transform:scale(1)}45%{transform:scale(1.12)}"
@@ -108,6 +111,26 @@ public class LarvMascotView extends WebView {
             + "</style></head><body><div id=\"larvWrap\">" + svg + "</div>"
             + "<script>function setLarvState(s){document.getElementById('larvWrap')"
             + ".className=s||'';}</script></body></html>";
+    }
+
+    /** Twinkling stars, floating head and blinking eyes, pure CSS. */
+    private static String motionCss() {
+        StringBuilder css = new StringBuilder();
+        css.append("@keyframes larvSpark{0%,100%{opacity:0}50%{opacity:1}}")
+            .append("@keyframes larvFloat{0%,100%{transform:translateY(0)}")
+            .append("50%{transform:translateY(-1.4px)}}")
+            .append("@keyframes larvBlink{0%,76%,90%,100%{opacity:1}82%{opacity:0}}")
+            .append("svg>g:first-of-type>path{animation:larvSpark 2.6s ease-in-out infinite}")
+            .append("svg>g:nth-of-type(2){animation:larvFloat 1.6s ease-in-out infinite}")
+            .append("svg>g:nth-of-type(2)>rect{animation:larvBlink 3.2s linear infinite}");
+        String[] sparkDurations = {"2.4s", "3.1s", "2.0s", "2.7s", "2.5s", "3.4s", "2.2s"};
+        String[] sparkDelays = {"0s", ".8s", "1.5s", ".4s", "1.9s", "1.1s", "2.4s"};
+        for (int i = 1; i <= sparkDurations.length; i++) {
+            css.append("svg>g:first-of-type>path:nth-child(").append(i)
+                .append("){animation-duration:").append(sparkDurations[i - 1])
+                .append(";animation-delay:").append(sparkDelays[i - 1]).append('}');
+        }
+        return css.toString();
     }
 
     private String readAsset(String name) {

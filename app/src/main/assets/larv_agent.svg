@@ -1,27 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 28 28" width="256" height="256" role="img" aria-label="Larv Code Agent">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="256" height="256" role="img" aria-label="Larv Code Agent">
   <title>Larv Code Agent</title>
-  <defs>
-    <filter id="glowChar" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="0.5" result="blur">
-        <animate attributeName="stdDeviation" values="0.4;1;0.4" dur="3s" repeatCount="indefinite"/>
-      </feGaussianBlur>
-      <feFlood flood-color="#8B5CF6" flood-opacity="0.9" result="color"/>
-      <feComposite in="color" in2="blur" operator="in" result="glow"/>
-      <feMerge>
-        <feMergeNode in="glow"/>
-        <feMergeNode in="glow"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <filter id="glowStar" x="-100%" y="-100%" width="300%" height="300%">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="0.35" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>
-  <g filter="url(#glowStar)">
+  <g>
     <path fill="#E9D5FF" d="M3 2.1 Q3 3 3.9 3 Q3 3 3 3.9 Q3 3 2.1 3 Q3 3 3 2.1Z" opacity="0">
       <animate attributeName="opacity" values="0;1;0" keyTimes="0;0.5;1" begin="0s" dur="2.4s" repeatCount="indefinite"/>
     </path>
@@ -44,10 +23,10 @@
       <animate attributeName="opacity" values="0;1;0" keyTimes="0;0.5;1" begin="2.4s" dur="2.2s" repeatCount="indefinite"/>
     </path>
   </g>
-  <g filter="url(#glowChar)">
+  <g>
     <animateTransform attributeName="transform" type="translate" values="0 0;0 -0.4;0 0" keyTimes="0;0.5;1" dur="1.6s" repeatCount="indefinite"/>
-    <path fill="#8B5CF6"
-          d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949z"/>
+    <path fill="#8B5CF6" fill-rule="evenodd" clip-rule="evenodd"
+          d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"/>
     <rect fill="#0f0a1e" x="6" y="8.102" width="1.488" height="2.847">
       <animate attributeName="height" values="2.847;2.847;0.2;2.847;2.847" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
       <animate attributeName="y" values="8.102;8.102;9.425;8.102;8.102" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
@@ -56,11 +35,11 @@
       <animate attributeName="height" values="2.847;2.847;0.2;2.847;2.847" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
       <animate attributeName="y" values="8.102;8.102;9.425;8.102;8.102" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
     </rect>
-    <rect fill="#8B5CF6" x="6" y="9.525" width="1.488" height="0">
+    <rect fill="#8B5CF6" x="6" y="8.102" width="1.488" height="2.847">
       <animate attributeName="height" values="0;0;2.847;0;0" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
       <animate attributeName="y" values="9.525;9.525;8.102;9.525;9.525" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
     </rect>
-    <rect fill="#8B5CF6" x="16.51" y="9.525" width="1.49" height="0">
+    <rect fill="#8B5CF6" x="16.51" y="8.102" width="1.49" height="2.847">
       <animate attributeName="height" values="0;0;2.847;0;0" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
       <animate attributeName="y" values="9.525;9.525;8.102;9.525;9.525" keyTimes="0;0.8;0.86;0.92;1" dur="3s" repeatCount="indefinite"/>
     </rect>
