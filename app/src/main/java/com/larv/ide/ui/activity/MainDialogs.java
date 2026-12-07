@@ -371,6 +371,25 @@ final class MainDialogs {
                 : com.larv.ide.infrastructure.database.DatabaseConnection.sqlite(
                     sqlitePath.getText().toString());
 
+        com.google.android.material.button.MaterialButton explore =
+            new com.google.android.material.button.MaterialButton(activity, null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        explore.setText("Explore tables & diagram…");
+        explore.setTextSize(12);
+        explore.setAllCaps(false);
+        explore.setOnClickListener(v -> {
+            com.larv.ide.infrastructure.database.DatabaseConnection connection = read.get();
+            String problem = connection.validate();
+            if (problem != null) {
+                Toast.makeText(activity, problem, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            com.larv.ide.infrastructure.database.DatabaseStore.save(
+                activity.prefs, projectRoot, connection);
+            DatabaseExplorerDialog.show(activity, connection, projectRoot);
+        });
+        root.addView(explore);
+
         android.widget.ScrollView scroller = new android.widget.ScrollView(activity);
         scroller.addView(root);
         AlertDialog dialog = new AlertDialog.Builder(activity)
