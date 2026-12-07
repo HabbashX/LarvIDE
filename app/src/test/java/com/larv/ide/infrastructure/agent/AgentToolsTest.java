@@ -40,6 +40,81 @@ public class AgentToolsTest {
     }
 
     @Test
+    public void editFileReplacesExactlyOneSnippet() throws Exception {
+        File root = tmp.newFolder("project");
+        AgentTools tools = tools(root, null);
+        tools.execute(AgentTools.WRITE_FILE,
+            "{\"path\":\"A.java\",\"content\":\"int a = 1;\\nint b = 2;\\n\"}");
+
+        String edit = tools.execute(AgentTools.EDIT_FILE,
+            "{\"path\":\"A.java\",\"old_text\":\"int b = 2;\",\"new_text\":\"int b = 3;\"}");
+        assertFalse(edit.startsWith("Error:"));
+        assertTrue(edit.contains("\"replacements\":1"));
+        String read = tools.execute(AgentTools.READ_FILE, "{\"path\":\"A.java\"}");
+        assertTrue(read.contains("int b = 3;"));
+        assertTrue(read.contains("int a = 1;"));
+    }
+
+    @Test
+    public void editFileRefusesMissingOrAmbiguousSnippets() throws Exception {
+        File root = tmp.newFolder("project");
+        AgentTools tools = tools(root, null);
+        tools.execute(AgentTools.WRITE_FILE,
+            "{\"path\":\"A.java\",\"content\":\"x();\\nx();\\n\"}");
+
+        String missing = tools.execute(AgentTools.EDIT_FILE,
+            "{\"path\":\"A.java\",\"old_text\":\"nope\",\"new_text\":\"y\"}");
+        assertTrue(missing.startsWith("Error:"));
+
+        String ambiguous = tools.execute(AgentTools.EDIT_FILE,
+            "{\"path\":\"A.java\",\"old_text\":\"x();\",\"new_text\":\"y();\"}");
+        assertTrue(ambiguous.startsWith("Error:"));
+
+        String all = tools.execute(AgentTools.EDIT_FILE,
+            "{\"path\":\"A.java\",\"old_text\":\"x();\",\"new_text\":\"y();\","
+                + "\"replace_all\":true}");
+        assertFalse(all.startsWith("Error:"));
+        String read = tools.execute(AgentTools.READ_FILE, "{\"path\":\"A.java\"}");
+        assertFalse(read.contains("x();"));
+    }
+
+    @Test
+    public void approvalCanDenyACommandOrAnEdit() throws Exception {
+        File root = tmp.newFolder("project");
+        AgentTools tools = tools(root, (command, timeout, output) ->
+            new CommandRunner.Result(0, command, false, false, false));
+        tools.setApproval((kind, title, detail) -> false);
+
+        String command = tools.execute(AgentTools.RUN_COMMAND, "{\"command\":\"rm -rf build\"}");
+        assertTrue(command.startsWith("Error:"));
+        String write = tools.execute(AgentTools.WRITE_FILE,
+            "{\"path\":\"B.java\",\"content\":\"class B {}\"}");
+        assertTrue(write.startsWith("Error:"));
+        assertFalse(new File(root, "B.java").exists());
+    }
+
+    @Test
+    public void longToolOutputKeepsHeadAndTail() {
+        StringBuilder huge = new StringBuilder();
+        for (int i = 0; i < 20_000; i++) huge.append("line ").append(i).append('\n');
+        huge.append("THE ERROR AT THE END");
+        String capped = AgentEngine.capToolResult(huge.toString());
+        assertTrue(capped.length() < huge.length());
+        assertTrue(capped.startsWith("line 0"));
+        assertTrue(capped.endsWith("THE ERROR AT THE END"));
+        assertTrue(capped.contains("characters omitted"));
+        assertEquals("short", AgentEngine.capToolResult("short"));
+    }
+
+    @Test
+    public void truncationFinishReasons() {
+        assertTrue(AgentEngine.isTruncated("length"));
+        assertTrue(AgentEngine.isTruncated("max_tokens"));
+        assertFalse(AgentEngine.isTruncated("stop"));
+        assertFalse(AgentEngine.isTruncated(null));
+    }
+
+    @Test
     public void rejectsPathsOutsideTheProject() throws Exception {
         File root = tmp.newFolder("project");
         AgentTools tools = tools(root, null);
