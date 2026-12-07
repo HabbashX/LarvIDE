@@ -74,6 +74,7 @@ public class MainActivity extends AppCompatActivity
 
     static final String TAG = "MainActivity";
     private static final int REQUEST_STORAGE_PERMISSION = 1001;
+    private static final int REQUEST_NOTIFICATION_PERMISSION = 1002;
     private static final String PREFS_NAME = "larv_ide";
     private static final String PREF_LEFT_PANEL_WIDTH_DP = "left_panel_width_dp";
     private static final int DEFAULT_LEFT_PANEL_WIDTH_DP = 190;
@@ -1163,6 +1164,16 @@ public class MainActivity extends AppCompatActivity
     }
 
     private void checkPermissions() {
+        // Android 13+: notifications (including download progress) need a
+        // runtime grant. Asked once; without it downloads still run.
+        if (Build.VERSION.SDK_INT >= 33
+            && ContextCompat.checkSelfPermission(this,
+                "android.permission.POST_NOTIFICATIONS")
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                new String[]{"android.permission.POST_NOTIFICATIONS"},
+                REQUEST_NOTIFICATION_PERMISSION);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Environment.isExternalStorageManager()) {
                 Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);

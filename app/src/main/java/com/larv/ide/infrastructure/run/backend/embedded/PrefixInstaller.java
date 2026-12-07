@@ -98,13 +98,13 @@ public class PrefixInstaller {
      * repairs the missing pieces (a few dozen KB), so it is also the upgrade path
      * for installs created before proot's dependencies were packaged.
      */
-    public void installAsync(String overrideUrl, Listener listener) {
+    public void installAsync(String overrideUrl, Listener rawListener) {
         if (installing) {
-            post(listener, () -> listener.onError("Install already in progress"));
+            post(rawListener, () -> rawListener.onError("Install already in progress"));
             return;
         }
         if (!EmbeddedRuntime.isArm64()) {
-            post(listener, () -> listener.onError("Embedded Linux needs arm64 (this device: "
+            post(rawListener, () -> rawListener.onError("Embedded Linux needs arm64 (this device: "
                 + (android.os.Build.SUPPORTED_ABIS.length > 0
                     ? android.os.Build.SUPPORTED_ABIS[0] : "unknown") + ")"));
             return;
@@ -113,9 +113,32 @@ public class PrefixInstaller {
         ConnectivityManager cm = (ConnectivityManager) appContext.getSystemService(Context.CONNECTIVITY_SERVICE);
         NetworkInfo activeNetwork = cm != null ? cm.getActiveNetworkInfo() : null;
         if (activeNetwork == null || !activeNetwork.isConnected()) {
-            post(listener, () -> listener.onError("No internet connection. Please connect to WiFi and try again."));
+            post(rawListener, () -> rawListener.onError("No internet connection. Please connect to WiFi and try again."));
             return;
         }
+        // Mirror every real install into the background notification so the
+        // download survives leaving the app and ends with a clear result.
+        final Listener listener = new Listener() {
+            @Override public void onProgress(String stage, int percent) {
+                com.larv.ide.infrastructure.install.DownloadService.progress(
+                    appContext, "linux-environment", "Linux environment", stage, percent);
+                if (rawListener != null) rawListener.onProgress(stage, percent);
+            }
+
+            @Override public void onComplete() {
+                com.larv.ide.infrastructure.install.DownloadService.finished(
+                    appContext, "linux-environment", "Linux environment installed",
+                    "Compilers, the terminal and packages are ready.", false);
+                if (rawListener != null) rawListener.onComplete();
+            }
+
+            @Override public void onError(String message) {
+                com.larv.ide.infrastructure.install.DownloadService.finished(
+                    appContext, "linux-environment", "Linux environment install failed",
+                    message, true);
+                if (rawListener != null) rawListener.onError(message);
+            }
+        };
         installing = true;
         executor.execute(() -> {
             try {

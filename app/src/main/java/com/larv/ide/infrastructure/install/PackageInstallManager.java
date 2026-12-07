@@ -211,6 +211,8 @@ public final class PackageInstallManager {
         notifyDispatch();
         com.larv.ide.infrastructure.logging.AppLog.i("Packages",
             "Install started: " + job.getPackages() + " (" + job.getTitle() + ")");
+        DownloadService.started(appContext, downloadKey(job), job.getTitle());
+        try {
         EmbeddedLinuxBackend target = backend;
         if (target == null) {
             fail(job, "Linux runtime is not ready");
@@ -233,6 +235,8 @@ public final class PackageInstallManager {
                     (percent, label) -> {
                         job.percent = Math.max(0, Math.min(100, percent));
                         job.detail = label;
+                        DownloadService.progress(appContext, downloadKey(job),
+                            job.getTitle(), label, job.percent);
                         notifyDispatch();
                     });
             }
@@ -280,6 +284,16 @@ public final class PackageInstallManager {
             return;
         }
         notifyDispatch();
+        } finally {
+            boolean ok = job.state == State.SUCCESS;
+            DownloadService.finished(appContext, downloadKey(job),
+                ok ? job.title + " installed" : job.title + " failed",
+                job.detail, !ok);
+        }
+    }
+
+    private static String downloadKey(Job job) {
+        return "package-" + job.id;
     }
 
     /** Run a post-install shell command inside the prefix, streaming its log. */
