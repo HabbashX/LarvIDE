@@ -76,6 +76,9 @@ public final class KeyboardShortcuts {
                     return true;
                 }
                 return false;
+            case KeyEvent.KEYCODE_PERIOD:
+                run(activity, R.id.menu_quick_fix);
+                return true;
             case KeyEvent.KEYCODE_R:
                 if (shift) {
                     run(activity, R.id.menu_rename_symbol);

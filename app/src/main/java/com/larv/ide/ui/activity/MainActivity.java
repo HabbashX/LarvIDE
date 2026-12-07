@@ -2105,10 +2105,63 @@ public class MainActivity extends AppCompatActivity
         return lang;
     }
 
+    /**
+     * Ask the server for quick fixes at the cursor: simplification cleanups,
+     * unused imports, redundant conditions and the like.
+     */
+    void lspQuickFix() {
+        String lang = requireLanguageServer();
+        if (lang == null) return;
+        final int line = Math.max(1, lastStatusLine);
+        final int column = Math.max(1, lastStatusColumn);
+        java.util.List<com.larv.ide.infrastructure.model.Diagnostic> diagnostics =
+            lspDiagnosticsByFile.get(currentEditorFile);
+        lspManager.requestCodeActions(lang, currentEditorFile, line, column, line, column,
+            diagnostics, (actions, error) -> runOnUiThread(() -> {
+                if (error != null) {
+                    Toast.makeText(this, "Quick fix failed: " + error,
+                        Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (actions == null || actions.isEmpty()) {
+                    Toast.makeText(this, "No quick fixes at the cursor",
+                        Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String[] titles = new String[actions.size()];
+                for (int i = 0; i < actions.size(); i++) {
+                    com.larv.ide.infrastructure.analysis.LanguageServerManager.CodeAction a =
+                        actions.get(i);
+                    titles[i] = a.kind == null || a.kind.isEmpty()
+                        ? a.title : a.title;
+                }
+                new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Quick fix / simplify")
+                    .setItems(titles, (d, which) -> {
+                        com.larv.ide.infrastructure.analysis.LanguageServerManager.CodeAction a =
+                            actions.get(which);
+                        if (!a.edits.isEmpty()) {
+                            applyWorkspaceEdits(a.edits, "Quick fix applied");
+                        } else if (a.command != null) {
+                            lspManager.executeCommand(lang, a.command, a.commandArguments);
+                            Toast.makeText(this, a.title, Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            }));
+    }
+
     /** Apply LSP WorkspaceEdit text edits to disk and the open editor. */
     private void applyRenameEdits(
             java.util.List<com.larv.ide.infrastructure.analysis
                 .LanguageServerManager.TextEdit> edits) {
+        applyWorkspaceEdits(edits, "Renamed");
+    }
+
+    private void applyWorkspaceEdits(
+            java.util.List<com.larv.ide.infrastructure.analysis
+                .LanguageServerManager.TextEdit> edits, String verb) {
         compilerExecutor.execute(() -> {
             java.util.Map<String, java.util.List<com.larv.ide.infrastructure.analysis
                 .LanguageServerManager.TextEdit>> byFile = new java.util.LinkedHashMap<>();
@@ -2145,7 +2198,7 @@ public class MainActivity extends AppCompatActivity
             }
             final int total = changed;
             runOnUiThread(() -> Toast.makeText(this,
-                total == 0 ? "No changes applied" : "Renamed across " + total + " file(s)",
+                total == 0 ? "No changes applied" : verb + " in " + total + " file(s)",
                 Toast.LENGTH_SHORT).show());
         });
     }

@@ -275,6 +275,18 @@ public final class LanguageServerManager {
         rename.addProperty("dynamicRegistration", false);
         rename.addProperty("prepareSupport", false);
         textDocument.add("rename", rename);
+        // Quick fixes / refactorings (including simplification cleanups).
+        JsonObject codeAction = new JsonObject();
+        JsonObject literalSupport = new JsonObject();
+        JsonObject kindSupport = new JsonObject();
+        JsonArray kindValues = new JsonArray();
+        kindValues.add("quickfix");
+        kindValues.add("refactor");
+        kindValues.add("source");
+        kindSupport.add("valueSet", kindValues);
+        literalSupport.add("codeActionKind", kindSupport);
+        codeAction.add("codeActionLiteralSupport", literalSupport);
+        textDocument.add("codeAction", codeAction);
 
         caps.add("textDocument", textDocument);
         return caps;
@@ -491,10 +503,33 @@ public final class LanguageServerManager {
         }
     }
 
+    /** One quick fix or refactoring offered by a language server. */
+    public static final class CodeAction {
+        public final String title;
+        public final String kind;
+        /** Text edits to apply (empty for command-only actions). */
+        public final List<TextEdit> edits;
+        /** Optional server command (e.g. "java.apply.workspaceEdit"). */
+        public final String command;
+        public final JsonElement commandArguments;
+
+        public CodeAction(String title, String kind, List<TextEdit> edits, String command,
+                          JsonElement commandArguments) {
+            this.title = title;
+            this.kind = kind;
+            this.edits = edits;
+            this.command = command;
+            this.commandArguments = commandArguments;
+        }
+    }
+
     public interface LocationsCallback { void onLocations(List<Location> locations); }
     public interface HoverCallback { void onHover(String text); }
     public interface SymbolsCallback { void onSymbols(List<Symbol> symbols); }
     public interface RenameCallback { void onEdits(List<TextEdit> edits, String error); }
+    public interface CodeActionsCallback {
+        void onCodeActions(List<CodeAction> actions, String error);
+    }
 
     private interface ResponseHandler {
         void onResult(JsonElement result);
@@ -574,6 +609,121 @@ public final class LanguageServerManager {
                 callback.onEdits(Collections.emptyList(), message);
             }
         });
+    }
+
+    /**
+     * Ask for quick fixes / refactorings at a range. Simplicity cleanups
+     * ("remove redundant condition", "collapse if", "use var", ...) come back
+     * as code actions from the server, with the exact edits to apply.
+     */
+    public void requestCodeActions(String lang, String file, int startLine, int startColumn,
+                                   int endLine, int endColumn,
+                                   List<com.larv.ide.infrastructure.model.Diagnostic> diagnostics,
+                                   CodeActionsCallback callback) {
+        if (file == null) {
+            callback.onCodeActions(Collections.emptyList(), "No file");
+            return;
+        }
+        JsonObject params = new JsonObject();
+        JsonObject doc = new JsonObject();
+        doc.addProperty("uri", fileUri(new File(file)));
+        params.add("textDocument", doc);
+        params.add("range", range(startLine, startColumn, endLine, endColumn));
+        JsonObject context = new JsonObject();
+        JsonArray items = new JsonArray();
+        if (diagnostics != null) {
+            for (com.larv.ide.infrastructure.model.Diagnostic d : diagnostics) {
+                if (d == null || d.getLine() <= 0) continue;
+                JsonObject diagnostic = new JsonObject();
+                diagnostic.add("range", range(d.getLine(), Math.max(1, d.getColumn()),
+                    Math.max(d.getLine(), d.getEndLine()),
+                    Math.max(1, d.getEndColumn())));
+                diagnostic.addProperty("message",
+                    d.getMessage() == null ? "" : d.getMessage());
+                diagnostic.addProperty("severity", severityOf(d.getSeverity()));
+                if (d.getCode() != null && !d.getCode().isEmpty()) {
+                    diagnostic.addProperty("code", d.getCode());
+                }
+                items.add(diagnostic);
+            }
+        }
+        context.add("diagnostics", items);
+        params.add("context", context);
+        request(lang, "textDocument/codeAction", params, new ResponseHandler() {
+            @Override public void onResult(JsonElement result) {
+                callback.onCodeActions(parseCodeActions(result), null);
+            }
+            @Override public void onError(String message) {
+                callback.onCodeActions(Collections.emptyList(), message);
+            }
+        });
+    }
+
+    /** Run a server command (used by command-only code actions). */
+    public void executeCommand(String lang, String command, JsonElement arguments) {
+        JsonObject params = new JsonObject();
+        params.addProperty("command", command);
+        if (arguments != null && !arguments.isJsonNull()) {
+            params.add("arguments", arguments);
+        }
+        send(lang, "workspace/executeCommand", params, new ResponseHandler() {
+            @Override public void onResult(JsonElement result) { }
+            @Override public void onError(String message) { }
+        });
+    }
+
+    private static JsonObject range(int startLine, int startColumn, int endLine,
+                                    int endColumn) {
+        JsonObject start = new JsonObject();
+        start.addProperty("line", Math.max(0, startLine - 1));
+        start.addProperty("character", Math.max(0, startColumn - 1));
+        JsonObject end = new JsonObject();
+        end.addProperty("line", Math.max(0, endLine - 1));
+        end.addProperty("character", Math.max(0, endColumn - 1));
+        JsonObject range = new JsonObject();
+        range.add("start", start);
+        range.add("end", end);
+        return range;
+    }
+
+    private static int severityOf(com.larv.ide.infrastructure.model.Diagnostic.Severity s) {
+        if (s == null) return 2;
+        switch (s) {
+            case ERROR: return 1;
+            case WARNING: case WEAK_WARNING: return 2;
+            case INFO: default: return 3;
+        }
+    }
+
+    private List<CodeAction> parseCodeActions(JsonElement result) {
+        List<CodeAction> out = new ArrayList<>();
+        if (result == null || !result.isJsonArray()) return out;
+        for (JsonElement element : result.getAsJsonArray()) {
+            if (out.size() >= 40) break;
+            if (!element.isJsonObject()) continue;
+            JsonObject obj = element.getAsJsonObject();
+            String title = obj.has("title") && !obj.get("title").isJsonNull()
+                ? obj.get("title").getAsString() : "";
+            if (title.isEmpty()) continue;
+            String kind = obj.has("kind") && !obj.get("kind").isJsonNull()
+                ? obj.get("kind").getAsString() : "";
+            List<TextEdit> edits = Collections.emptyList();
+            if (obj.has("edit") && obj.get("edit").isJsonObject()) {
+                edits = parseWorkspaceEdit(obj.get("edit"));
+            }
+            String command = null;
+            JsonElement arguments = null;
+            if (obj.has("command") && obj.get("command").isJsonObject()) {
+                JsonObject cmd = obj.getAsJsonObject("command");
+                if (cmd.has("command") && !cmd.get("command").isJsonNull()) {
+                    command = cmd.get("command").getAsString();
+                }
+                if (cmd.has("arguments")) arguments = cmd.get("arguments");
+            }
+            if (edits.isEmpty() && command == null) continue;
+            out.add(new CodeAction(title, kind, edits, command, arguments));
+        }
+        return out;
     }
 
     private ResponseHandler locationsHandler(LocationsCallback callback) {

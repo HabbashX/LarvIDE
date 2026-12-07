@@ -109,6 +109,9 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_rename_symbol) {
             activity.lspRenameSymbol();
             return true;
+        } else if (itemId == R.id.menu_quick_fix) {
+            activity.lspQuickFix();
+            return true;
         } else if (itemId == R.id.menu_toggle_project) {
             activity.toggleLeftWindow();
             return true;

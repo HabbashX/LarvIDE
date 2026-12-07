@@ -33,4 +33,8 @@
         android:id="@+id/menu_rename_symbol"
         android:title="Rename Symbol..." />
 
+    <item
+        android:id="@+id/menu_quick_fix"
+        android:title="Quick Fix / Simplify..." />
+
 </menu>
