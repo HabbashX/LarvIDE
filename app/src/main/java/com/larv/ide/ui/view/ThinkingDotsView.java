@@ -40,9 +40,16 @@ public class ThinkingDotsView extends View {
         float cy = getHeight() / 2f;
         for (int i = 0; i < 3; i++) {
             double wave = Math.sin(phase - i * 0.8);
-            float alpha = 0.25f + 0.75f * Math.max(0f, (float) wave);
+            float lift = Math.max(0f, (float) wave);
+            float alpha = 0.25f + 0.75f * lift;
+            float r = radius * (0.82f + 0.38f * lift);
+            float y = cy - lift * 3.5f * density;
+            float x = cx + i * gap;
+            // Soft halo first, then the dot: reads as a glow, not a hard edge.
+            paint.setAlpha((int) (alpha * 0.18f * 255));
+            canvas.drawCircle(x, y, r * 2.2f, paint);
             paint.setAlpha((int) (alpha * 255));
-            canvas.drawCircle(cx + i * gap, cy, radius, paint);
+            canvas.drawCircle(x, y, r, paint);
         }
     }
 

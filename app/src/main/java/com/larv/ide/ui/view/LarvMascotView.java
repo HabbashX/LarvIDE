@@ -67,9 +67,10 @@ public class LarvMascotView extends WebView {
 
     private void setAnimationsRunning(boolean running) {
         if (!ready) return;
-        evaluateJavascript("(function(){var s=document.querySelector('svg');"
-            + "if(!s)return;" + (running ? "s.unpauseAnimations()" : "s.pauseAnimations()")
-            + ";})()", null);
+        // The character is driven by CSS keyframes, so pause those (SMIL pause
+        // would have no effect). Off-screen WebViews stop burning CPU.
+        evaluateJavascript("document.body.classList."
+            + (running ? "remove" : "add") + "('paused')", null);
     }
 
     @Override
@@ -93,9 +94,14 @@ public class LarvMascotView extends WebView {
             + "html,body{margin:0;padding:0;background:transparent;height:100%;overflow:hidden}"
             + "body{background:radial-gradient(circle at 50% 56%,"
             + "rgba(139,92,246,.22),rgba(139,92,246,.06) 42%,transparent 68%)}"
-            + "#larvWrap{width:100%;height:100%;display:flex;align-items:center;"
-            + "justify-content:center}"
-            + "svg{width:100%!important;height:100%!important;"
+            + "body.paused *{animation-play-state:paused!important}"
+            + "#larvWrap{position:relative;width:100%;height:100%;display:flex;"
+            + "align-items:center;justify-content:center}"
+            + "#larvGlow{position:absolute;left:10%;top:10%;width:80%;height:80%;"
+            + "border-radius:50%;background:radial-gradient(circle,"
+            + "rgba(139,92,246,.38),rgba(139,92,246,.10) 45%,transparent 70%)}"
+            + "svg{position:relative;width:100%!important;height:100%!important;"
+            + "transform-origin:50% 60%;"
             + "filter:drop-shadow(0 0 6px rgba(139,92,246,.45))}"
             + (motion ? motionCss() : "")
             + "#larvWrap.thinking{animation:larvSway 2.6s ease-in-out infinite}"
@@ -108,18 +114,34 @@ public class LarvMascotView extends WebView {
             + "100%{transform:scale(1)}}"
             + "@keyframes larvShake{0%,100%{transform:translateX(0)}"
             + "25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}"
-            + "</style></head><body><div id=\"larvWrap\">" + svg + "</div>"
+            + "</style></head><body><div id=\"larvWrap\"><div id=\"larvGlow\"></div>"
+            + svg + "</div>"
             + "<script>function setLarvState(s){document.getElementById('larvWrap')"
             + ".className=s||'';}</script></body></html>";
     }
 
-    /** Twinkling stars, floating head and blinking eyes, pure CSS. */
+    /**
+     * Idle life for the character, pure CSS: breathing body, pulsing glow,
+     * twinkling stars with staggered timing, floating head and blinking eyes.
+     * State classes speed it up (thinking/writing) or flash it (done/error).
+     */
     private static String motionCss() {
         StringBuilder css = new StringBuilder();
-        css.append("@keyframes larvSpark{0%,100%{opacity:0}50%{opacity:1}}")
+        css.append("@keyframes larvSpark{0%,100%{opacity:.12}50%{opacity:1}}")
             .append("@keyframes larvFloat{0%,100%{transform:translateY(0)}")
-            .append("50%{transform:translateY(-1.4px)}}")
-            .append("@keyframes larvBlink{0%,76%,90%,100%{opacity:1}82%{opacity:0}}")
+            .append("50%{transform:translateY(-1.6px)}}")
+            .append("@keyframes larvBlink{0%,74%,88%,100%{opacity:1}80%{opacity:0}}")
+            .append("@keyframes larvBreath{0%,100%{transform:scale(1)}")
+            .append("50%{transform:scale(1.025)}}")
+            .append("@keyframes larvGlow{0%,100%{opacity:.45;transform:scale(.94)}")
+            .append("50%{opacity:.9;transform:scale(1.05)}}")
+            .append("@keyframes larvBurst{0%{opacity:.9;transform:scale(.7)}")
+            .append("100%{opacity:0;transform:scale(1.35)}}")
+            .append("@keyframes larvErrorGlow{0%,100%{opacity:.3}")
+            .append("50%{opacity:.9;background:radial-gradient(circle,")
+            .append("rgba(244,67,84,.45),transparent 70%)}}")
+            .append("svg{animation:larvBreath 4.8s ease-in-out infinite}")
+            .append("#larvGlow{animation:larvGlow 3.4s ease-in-out infinite}")
             .append("svg>g:first-of-type>path{animation:larvSpark 2.6s ease-in-out infinite}")
             .append("svg>g:nth-of-type(2){animation:larvFloat 1.6s ease-in-out infinite}")
             .append("svg>g:nth-of-type(2)>rect{animation:larvBlink 3.2s linear infinite}");
@@ -130,6 +152,16 @@ public class LarvMascotView extends WebView {
                 .append("){animation-duration:").append(sparkDurations[i - 1])
                 .append(";animation-delay:").append(sparkDelays[i - 1]).append('}');
         }
+        // State reactions layered over the idle motion.
+        css.append("#larvWrap.thinking svg{animation-duration:1.7s}")
+            .append("#larvWrap.thinking svg>g:first-of-type>path")
+            .append("{animation-duration:1.1s!important;animation-delay:0s!important}")
+            .append("#larvWrap.thinking #larvGlow{animation-duration:1.4s}")
+            .append("#larvWrap.writing svg{animation-duration:.9s}")
+            .append("#larvWrap.writing svg>g:nth-of-type(2){animation-duration:.45s}")
+            .append("#larvWrap.writing #larvGlow{animation-duration:1s}")
+            .append("#larvWrap.done #larvGlow{animation:larvBurst .8s ease-out}")
+            .append("#larvWrap.error #larvGlow{animation:larvErrorGlow .5s ease-in-out 3}");
         return css.toString();
     }
 
