@@ -12,10 +12,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.larv.ide.R;
@@ -28,17 +30,25 @@ import com.termux.view.TerminalViewClient;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Real PTY terminal: Termux's terminal-emulator creates a pseudo-terminal and
  * runs the embedded bash through proot inside it. Because the shell owns a tty,
  * prompt rendering, echo, line editing, Ctrl-C and job control all behave like a
  * desktop terminal instead of a pair of anonymous pipes.
+ *
+ * <p>Supports multiple shells at once: each tab is an independent PTY session,
+ * and a single {@link TerminalView} re-attaches to the selected one (the screen
+ * state belongs to the session, so switching is lossless).</p>
  */
 public class TerminalFragment extends Fragment {
 
     private static final String TAG = "TerminalFragment";
     private static final int TRANSCRIPT_ROWS = 5000;
+    /** Hard cap so a low-end device cannot run out of memory from shells. */
+    private static final int MAX_TABS = 8;
 
     private static final String PREFS = "terminal_prefs";
     private static final String KEY_FONT_SIZE = "font_size_dp";
@@ -51,11 +61,28 @@ public class TerminalFragment extends Fragment {
         "\u2191", "\u2193", "\u2190", "\u2192", "-", "/", "|", "~"
     };
 
+    /** One running shell: its PTY session and display title. */
+    private static final class ShellTab {
+        final TerminalSession session;
+        String title;
+
+        ShellTab(TerminalSession session, String title) {
+            this.session = session;
+            this.title = title;
+        }
+    }
+
     private FrameLayout terminalContainer;
     private TextView emptyView;
     private android.widget.HorizontalScrollView extraKeysBar;
+    private android.widget.HorizontalScrollView tabScroll;
+    private LinearLayout tabStrip;
     private TerminalView terminalView;
-    private TerminalSession session;
+
+    private final List<ShellTab> tabs = new ArrayList<>();
+    private int activeTab = -1;
+    private int tabCounter = 0;
+    private File lastWorkdir;
 
     private File pendingWorkdir;
     private File requestedWorkdir;
@@ -73,15 +100,41 @@ public class TerminalFragment extends Fragment {
         // out (e.g. after switching tabs), which looks like "input is delayed".
         @Override public void onTextChanged(TerminalSession changedSession) {
             final TerminalView view = terminalView;
-            if (view != null) view.post(view::onScreenUpdated);
+            if (view != null && isActive(changedSession)) {
+                view.post(view::onScreenUpdated);
+            }
         }
 
-        @Override public void onTitleChanged(TerminalSession changedSession) { }
+        @Override public void onTitleChanged(TerminalSession changedSession) {
+            for (int i = 0; i < tabs.size(); i++) {
+                if (tabs.get(i).session == changedSession) {
+                    String title = changedSession.getTitle();
+                    if (title != null && !title.trim().isEmpty()) {
+                        final int index = i;
+                        final String text = title.trim();
+                        if (tabStrip != null) {
+                            tabStrip.post(() -> {
+                                tabs.get(index).title = text;
+                                renderTabs();
+                            });
+                        } else {
+                            tabs.get(index).title = text;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
 
         @Override public void onSessionFinished(TerminalSession finishedSession) {
             Log.d(TAG, "Shell exited with status " + finishedSession.getExitStatus());
             final TerminalView view = terminalView;
-            if (view != null) view.post(view::onScreenUpdated);
+            if (view != null) {
+                view.post(() -> {
+                    if (isActive(finishedSession)) view.onScreenUpdated();
+                    renderTabs();
+                });
+            }
         }
 
         @Override public void onCopyTextToClipboard(TerminalSession changedSession, String text) {
@@ -144,6 +197,7 @@ public class TerminalFragment extends Fragment {
         @Override public void copyModeChanged(boolean copyMode) { }
 
         @Override public boolean onKeyDown(int keyCode, KeyEvent event, TerminalSession s) {
+            // A physical keyboard works natively here; nothing to remap.
             return false;
         }
 
@@ -193,6 +247,8 @@ public class TerminalFragment extends Fragment {
         emptyView = view.findViewById(R.id.terminalEmpty);
         terminalContainer = view.findViewById(R.id.terminalContainer);
         extraKeysBar = view.findViewById(R.id.terminalExtraKeys);
+        tabScroll = view.findViewById(R.id.terminalTabScroll);
+        tabStrip = view.findViewById(R.id.terminalTabs);
         emptyView.setOnClickListener(v -> openSession(requestedWorkdir));
         fontSizeDp = requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getInt(KEY_FONT_SIZE, DEFAULT_FONT_SIZE_DP);
@@ -207,18 +263,22 @@ public class TerminalFragment extends Fragment {
 
     /** True when a shell is already running, so callers can avoid restarting it. */
     public boolean hasSession() {
-        return session != null && session.isRunning();
+        for (ShellTab tab : tabs) {
+            if (tab.session.isRunning()) return true;
+        }
+        return false;
     }
 
     public void openSession(@Nullable File workingDirectory) {
         requestedWorkdir = workingDirectory;
+        if (workingDirectory != null) lastWorkdir = workingDirectory;
         if (terminalContainer == null) {
             pendingWorkdir = workingDirectory;
             startPending = true;
             return;
         }
         if (!EmbeddedRuntime.isEmbeddedReady(requireContext())) {
-            closeSession();
+            closeAllSessions();
             terminalContainer.setVisibility(View.GONE);
             emptyView.setVisibility(View.VISIBLE);
             emptyView.setText("Linux runtime not installed.\n\n"
@@ -228,18 +288,47 @@ public class TerminalFragment extends Fragment {
         }
 
         // Reuse the running shell instead of killing it on every tab switch.
-        if (session != null && session.isRunning()) {
+        if (!tabs.isEmpty()) {
             emptyView.setVisibility(View.GONE);
             terminalContainer.setVisibility(View.VISIBLE);
+            selectTab(activeTab < 0 ? 0 : activeTab, false);
             showExtraKeysBar();
             focusTerminal();
             return;
         }
 
-        closeSession();
-        File workdir = workingDirectory != null && workingDirectory.isDirectory()
-            ? workingDirectory : requireContext().getFilesDir();
+        createTab(workingDirectory != null && workingDirectory.isDirectory()
+            ? workingDirectory : requireContext().getFilesDir());
+        showExtraKeysBar();
+        focusTerminal();
+    }
 
+    /** Open one more shell next to the existing tabs. */
+    public void newTab(@Nullable File workingDirectory) {
+        if (terminalContainer == null) {
+            pendingWorkdir = workingDirectory;
+            startPending = true;
+            return;
+        }
+        if (!EmbeddedRuntime.isEmbeddedReady(requireContext())) {
+            openSession(workingDirectory);
+            return;
+        }
+        if (tabs.size() >= MAX_TABS) {
+            android.widget.Toast.makeText(requireContext(),
+                "At most " + MAX_TABS + " terminals at once", android.widget.Toast.LENGTH_SHORT)
+                .show();
+            return;
+        }
+        File workdir = workingDirectory != null && workingDirectory.isDirectory()
+            ? workingDirectory
+            : (lastWorkdir != null && lastWorkdir.isDirectory()
+                ? lastWorkdir : requireContext().getFilesDir());
+        createTab(workdir);
+        focusTerminal();
+    }
+
+    private void createTab(File workdir) {
         TerminalSession created;
         try {
             EmbeddedLinuxBackend backend = new EmbeddedLinuxBackend(requireContext());
@@ -251,30 +340,114 @@ public class TerminalFragment extends Fragment {
             Log.e(TAG, "Could not start terminal", e);
             terminalContainer.setVisibility(View.GONE);
             emptyView.setVisibility(View.VISIBLE);
-            emptyView.setText("Could not start the Linux shell.\n\n"
-                + e.getMessage());
+            emptyView.setText("Could not start the Linux shell.\n\n" + e.getMessage());
             return;
         }
+        lastWorkdir = workdir;
+        tabCounter++;
+        String name = workdir.getName();
+        String title = tabCounter == 1 ? "bash"
+            : "bash " + tabCounter;
+        if (name != null && !name.isEmpty() && !name.equals("files")) {
+            title = name + " \u00b7 " + tabCounter;
+        }
+        tabs.add(new ShellTab(created, title));
 
-        TerminalView view = new TerminalView(requireContext(), null);
-        // TerminalView is a plain View and is not focusable by default, so the
-        // IME would never attach to it. Make it behave like an editable field.
-        view.setFocusable(true);
-        view.setFocusableInTouchMode(true);
-        view.setClickable(true);
-        view.setTerminalViewClient(viewClient);
-        view.setTextSize(fontSizeDp);
-        terminalContainer.addView(view, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        terminalView = view;
-
-        session = created;
-        view.attachSession(created);
-
+        if (terminalView == null) {
+            TerminalView view = new TerminalView(requireContext(), null);
+            // TerminalView is a plain View and is not focusable by default, so
+            // the IME would never attach to it. Make it behave like a field.
+            view.setFocusable(true);
+            view.setFocusableInTouchMode(true);
+            view.setClickable(true);
+            view.setTerminalViewClient(viewClient);
+            view.setTextSize(fontSizeDp);
+            terminalContainer.addView(view, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            terminalView = view;
+        }
         emptyView.setVisibility(View.GONE);
         terminalContainer.setVisibility(View.VISIBLE);
-        showExtraKeysBar();
-        focusTerminal();
+        selectTab(tabs.size() - 1, false);
+    }
+
+    private void selectTab(int index, boolean focus) {
+        if (index < 0 || index >= tabs.size() || terminalView == null) return;
+        activeTab = index;
+        terminalView.attachSession(tabs.get(index).session);
+        terminalView.post(terminalView::onScreenUpdated);
+        renderTabs();
+        if (focus) focusTerminal();
+    }
+
+    private void closeTab(int index) {
+        if (index < 0 || index >= tabs.size()) return;
+        ShellTab tab = tabs.remove(index);
+        try {
+            if (tab.session.isRunning()) tab.session.finishIfRunning();
+        } catch (Exception ignored) {
+        }
+        if (tabs.isEmpty()) {
+            activeTab = -1;
+            closeTerminalView();
+            emptyView.setVisibility(View.VISIBLE);
+            emptyView.setText("Tap here to start a shell");
+            tabScroll.setVisibility(View.GONE);
+        } else {
+            activeTab = Math.min(index, tabs.size() - 1);
+            selectTab(activeTab, false);
+        }
+        renderTabs();
+    }
+
+    private boolean isActive(TerminalSession session) {
+        return activeTab >= 0 && activeTab < tabs.size()
+            && tabs.get(activeTab).session == session;
+    }
+
+    /** Draw one chip per shell: tap selects, long-press closes, + opens another. */
+    private void renderTabs() {
+        if (tabStrip == null || getContext() == null) return;
+        tabStrip.removeAllViews();
+        if (tabs.isEmpty()) {
+            tabScroll.setVisibility(View.GONE);
+            return;
+        }
+        tabScroll.setVisibility(View.VISIBLE);
+        int accent = ContextCompat.getColor(requireContext(), R.color.agent_accent);
+        int textPrimary = ContextCompat.getColor(requireContext(), R.color.text_primary);
+        int textSecondary = ContextCompat.getColor(requireContext(), R.color.text_secondary);
+        int surface = ContextCompat.getColor(requireContext(), R.color.surface_variant);
+        int pad = Math.round(8 * getResources().getDisplayMetrics().density);
+        for (int i = 0; i < tabs.size(); i++) {
+            ShellTab tab = tabs.get(i);
+            final int index = i;
+            TextView chip = new TextView(requireContext());
+            boolean active = i == activeTab;
+            boolean running = tab.session.isRunning();
+            chip.setText(running ? tab.title : tab.title + " (exited)");
+            chip.setTextSize(11);
+            chip.setSingleLine(true);
+            chip.setPadding(pad, pad / 2, pad, pad / 2);
+            chip.setTextColor(active ? accent : (running ? textPrimary : textSecondary));
+            chip.setBackgroundColor(active ? surface : 0);
+            chip.setOnClickListener(v -> {
+                selectTab(index, true);
+                focusTerminal();
+            });
+            chip.setOnLongClickListener(v -> {
+                closeTab(index);
+                return true;
+            });
+            tabStrip.addView(chip);
+        }
+        TextView plus = new TextView(requireContext());
+        plus.setText("+");
+        plus.setTextSize(14);
+        plus.setTextColor(accent);
+        plus.setPadding(pad, pad / 2, pad, pad / 2);
+        plus.setOnClickListener(v -> newTab(null));
+        tabStrip.addView(plus);
     }
 
     private void focusTerminal() {
@@ -304,8 +477,7 @@ public class TerminalFragment extends Fragment {
 
     private void showExtraKeysBar() {
         if (extraKeysBar == null || getContext() == null) return;
-        android.widget.LinearLayout row =
-            (android.widget.LinearLayout) extraKeysBar.getChildAt(0);
+        LinearLayout row = (LinearLayout) extraKeysBar.getChildAt(0);
         if (row == null) return;
         if (row.getChildCount() > 0) {
             extraKeysBar.setVisibility(View.VISIBLE);
@@ -372,7 +544,8 @@ public class TerminalFragment extends Fragment {
     }
 
     private void write(String text) {
-        TerminalSession s = session;
+        TerminalSession s = activeTab >= 0 && activeTab < tabs.size()
+            ? tabs.get(activeTab).session : null;
         if (s == null) return;
         byte[] data = text.getBytes(StandardCharsets.UTF_8);
         s.write(data, 0, data.length);
@@ -393,24 +566,33 @@ public class TerminalFragment extends Fragment {
         if (sb.length() > 0) write(sb.toString());
     }
 
-    private void closeSession() {
+    private void closeTerminalView() {
         if (terminalView != null && terminalView.getParent() != null) {
             ((ViewGroup) terminalView.getParent()).removeView(terminalView);
         }
         terminalView = null;
-        if (session != null) {
+        terminalContainer.setVisibility(View.GONE);
+        if (extraKeysBar != null) extraKeysBar.setVisibility(View.GONE);
+    }
+
+    private void closeAllSessions() {
+        for (ShellTab tab : tabs) {
             try {
-                if (session.isRunning()) session.finishIfRunning();
+                if (tab.session.isRunning()) tab.session.finishIfRunning();
             } catch (Exception ignored) {
             }
-            session = null;
         }
-        if (extraKeysBar != null) extraKeysBar.setVisibility(View.GONE);
+        tabs.clear();
+        activeTab = -1;
+        closeTerminalView();
+        if (tabScroll != null) tabScroll.setVisibility(View.GONE);
     }
 
     @Override
     public void onDestroyView() {
-        closeSession();
+        closeAllSessions();
+        tabStrip = null;
+        tabScroll = null;
         super.onDestroyView();
     }
 }

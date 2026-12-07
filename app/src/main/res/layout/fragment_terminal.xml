@@ -5,6 +5,22 @@
     android:orientation="vertical">
 
     <HorizontalScrollView
+        android:id="@+id/terminalTabScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:background="@color/sidebar_background"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/terminalTabs"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:padding="2dp" />
+    </HorizontalScrollView>
+
+    <HorizontalScrollView
         android:id="@+id/terminalExtraKeys"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
