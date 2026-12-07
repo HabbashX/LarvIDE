@@ -7,7 +7,50 @@ import java.util.Comparator;
 /** Builds the system prompt that tells the model where and how it works. */
 public final class AgentSystemPrompt {
 
+    /** Convention files the agent reads from the project root, in priority order. */
+    private static final String[] RULE_FILES = {".larvrules", "LARV.md", "AGENTS.md"};
+    private static final int MAX_RULES_CHARS = 6000;
+
     private AgentSystemPrompt() {
+    }
+
+    /**
+     * Appends the user's own project rules. They are read from the project root
+     * on every run, so editing them takes effect on the next message.
+     */
+    private static void appendProjectRules(StringBuilder sb, File projectRoot) {
+        if (projectRoot == null || !projectRoot.isDirectory()) return;
+        StringBuilder rules = new StringBuilder();
+        for (String name : RULE_FILES) {
+            File file = new File(projectRoot, name);
+            if (!file.isFile() || file.length() == 0 || file.length() > 256 * 1024) continue;
+            String text = readText(file).trim();
+            if (text.isEmpty()) continue;
+            if (rules.length() > 0) rules.append("\n\n");
+            rules.append("# ").append(name).append('\n').append(text);
+            if (rules.length() >= MAX_RULES_CHARS) break;
+        }
+        if (rules.length() == 0) return;
+        String text = rules.length() > MAX_RULES_CHARS
+            ? rules.substring(0, MAX_RULES_CHARS) + "\n…"
+            : rules.toString();
+        sb.append("\nProject rules written by the user (follow them; they override the ")
+            .append("generic style guidance below):\n").append(text).append('\n');
+    }
+
+    private static String readText(File file) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+            byte[] data = new byte[(int) file.length()];
+            int offset = 0;
+            int n;
+            while (offset < data.length
+                && (n = in.read(data, offset, data.length - offset)) > 0) {
+                offset += n;
+            }
+            return new String(data, 0, offset, "UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     public static String build(File projectRoot) {
@@ -43,8 +86,12 @@ public final class AgentSystemPrompt {
             sb.append("No project folder is selected.\n");
         }
 
+        appendProjectRules(sb, projectRoot);
+
         sb.append("\nPlatform: Android (embedded Linux via Termux and proot). ")
             .append("The editor is Monaco in a WebView; the host app is written in Java 17.\n")
+            .append("Today: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd",
+                java.util.Locale.ROOT).format(new java.util.Date())).append('\n')
             .append("Tools available: list_files, read_file, write_file, search_text, run_command.\n")
             .append("\nHow to work:\n")
             .append("- Inspect before changing: list the project, then read the files you will touch.\n")
