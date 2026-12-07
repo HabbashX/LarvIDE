@@ -32,6 +32,7 @@ public final class AgentTools {
     public static final String LIST_FILES = "list_files";
     public static final String READ_FILE = "read_file";
     public static final String WRITE_FILE = "write_file";
+    public static final String EDIT_FILE = "edit_file";
     public static final String SEARCH_TEXT = "search_text";
     public static final String RUN_COMMAND = "run_command";
 
@@ -39,6 +40,7 @@ public final class AgentTools {
     private static final int MAX_READ_LINES = 1500;
     private static final long MAX_READ_BYTES = 140_000;
     private static final int MAX_WRITE_CHARS = 600_000;
+    private static final long MAX_EDIT_BYTES = 1_500_000;
     private static final int MAX_MATCHES = 60;
     private static final long MAX_SEARCH_FILE = 512 * 1024;
 
@@ -110,6 +112,22 @@ public final class AgentTools {
                 + "Read the file first if you need to preserve code you are not changing.",
             schema(writeProps, "path", "content")));
 
+        Map<String, Object> editProps = new LinkedHashMap<>();
+        editProps.put("path", stringProp("File path relative to the project root."));
+        editProps.put("old_text", stringProp(
+            "The exact existing text to replace, copied from the file. Include enough "
+                + "surrounding lines to be unique."));
+        editProps.put("new_text", stringProp(
+            "The replacement text. An empty string deletes the snippet."));
+        editProps.put("replace_all", boolProp(
+            "Replace every occurrence (default false, when old_text must be unique)."));
+        specs.add(new ToolSpec(EDIT_FILE,
+            "Edit an existing file by replacing an exact snippet instead of rewriting the "
+                + "whole file. Far cheaper and safer than write_file for small changes: read "
+                + "the file first, then pass the exact text to replace. The edit fails if "
+                + "old_text is missing or ambiguous.",
+            schema(editProps, "path", "old_text", "new_text")));
+
         Map<String, Object> searchProps = new LinkedHashMap<>();
         searchProps.put("query", stringProp("Literal text to look for (case-insensitive)."));
         searchProps.put("glob", stringProp("Only search files whose name matches, e.g. *.java."));
@@ -158,6 +176,13 @@ public final class AgentTools {
         return m;
     }
 
+    private static Map<String, Object> boolProp(String description) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("type", "boolean");
+        m.put("description", description);
+        return m;
+    }
+
     /* --------------------------------------------------------------------- */
     /* Execution                                                             */
     /* --------------------------------------------------------------------- */
@@ -177,6 +202,7 @@ public final class AgentTools {
             if (LIST_FILES.equals(name)) return listFiles(args);
             if (READ_FILE.equals(name)) return readFile(args);
             if (WRITE_FILE.equals(name)) return writeFile(args);
+            if (EDIT_FILE.equals(name)) return editFile(args);
             if (SEARCH_TEXT.equals(name)) return searchText(args);
             if (RUN_COMMAND.equals(name)) return runCommand(args, output);
             return "Error: unknown tool '" + name + "'";
@@ -286,12 +312,7 @@ public final class AgentTools {
             return "Error: cannot create folder " + relPath(parent);
         }
         boolean existed = f.isFile();
-        String undoId = null;
-        if (existed) {
-            if (!undoDir.exists()) undoDir.mkdirs();
-            undoId = System.currentTimeMillis() + "_" + sanitize(f.getName());
-            copy(f, new File(undoDir, undoId));
-        }
+        String undoId = snapshotForUndo(f);
         byte[] data = content.getBytes(StandardCharsets.UTF_8);
         try (FileOutputStream out = new FileOutputStream(f)) {
             out.write(data);
@@ -304,6 +325,85 @@ public final class AgentTools {
         r.addProperty("bytes", data.length);
         if (undoId != null) r.addProperty("undoId", undoId);
         return r.toString();
+    }
+
+    /** Copies a file into the undo folder; returns the undo id or null. */
+    private String snapshotForUndo(File f) throws Exception {
+        if (!f.isFile()) return null;
+        if (!undoDir.exists()) undoDir.mkdirs();
+        String undoId = System.currentTimeMillis() + "_" + sanitize(f.getName());
+        copy(f, new File(undoDir, undoId));
+        return undoId;
+    }
+
+    /**
+     * Surgical edit: replaces one exact snippet. Reads the whole file (capped),
+     * refuses ambiguous matches unless replace_all is set, and snapshots the
+     * previous version for undo exactly like write_file.
+     */
+    private String editFile(JsonObject args) throws Exception {
+        String path = requireString(args, "path");
+        String oldText = args.has("old_text") && !args.get("old_text").isJsonNull()
+            ? args.get("old_text").getAsString() : "";
+        String newText = args.has("new_text") && !args.get("new_text").isJsonNull()
+            ? args.get("new_text").getAsString() : "";
+        boolean replaceAll = args.has("replace_all") && !args.get("replace_all").isJsonNull()
+            && args.get("replace_all").getAsBoolean();
+        if (oldText.isEmpty()) {
+            return "Error: old_text is required and must not be empty";
+        }
+        File f = resolve(path);
+        if (!f.isFile()) {
+            return "Error: not a file: " + relPath(f) + " (use write_file to create it)";
+        }
+        if (f.length() > MAX_EDIT_BYTES) {
+            return "Error: file is too large to edit (" + f.length()
+                + " bytes). Use read_file with line ranges and write_file instead.";
+        }
+        String content = readText(f);
+        int first = content.indexOf(oldText);
+        if (first < 0) {
+            return "Error: old_text was not found in " + relPath(f)
+                + ". Read the file again and copy the exact text, including indentation.";
+        }
+        int occurrences = 0;
+        for (int i = content.indexOf(oldText); i >= 0; i = content.indexOf(oldText, i + 1)) {
+            occurrences++;
+        }
+        if (occurrences > 1 && !replaceAll) {
+            return "Error: old_text matches " + occurrences + " times in " + relPath(f)
+                + ". Include more surrounding lines to make it unique, or pass replace_all=true.";
+        }
+        String updated = replaceAll
+            ? content.replace(oldText, newText)
+            : content.substring(0, first) + newText
+                + content.substring(first + oldText.length());
+        if (updated.length() > MAX_WRITE_CHARS) {
+            return "Error: edited file would be too large (" + updated.length() + " chars)";
+        }
+        String undoId = snapshotForUndo(f);
+        try (FileOutputStream out = new FileOutputStream(f)) {
+            out.write(updated.getBytes(StandardCharsets.UTF_8));
+        }
+        AgentFileChanges.report(f.getAbsolutePath());
+        JsonObject r = new JsonObject();
+        r.addProperty("ok", true);
+        r.addProperty("path", relPath(f));
+        r.addProperty("replacements", replaceAll ? occurrences : 1);
+        if (undoId != null) r.addProperty("undoId", undoId);
+        return r.toString();
+    }
+
+    /** Whole-file text read with a bounded buffer (no java.nio.file on API 24). */
+    private static String readText(File file) throws Exception {
+        try (FileInputStream in = new FileInputStream(file)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(
+                (int) Math.min(file.length(), 64 * 1024));
+            byte[] buffer = new byte[8192];
+            int n;
+            while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
     }
 
     private String searchText(JsonObject args) throws Exception {

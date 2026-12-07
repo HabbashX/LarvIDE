@@ -117,6 +117,7 @@ public final class AgentEngine {
                 final StringBuilder text = new StringBuilder();
                 final Map<String, AgentMessage.ToolCall> calls = new LinkedHashMap<>();
                 final int[] usage = {-1, -1};
+                final String[] finishReason = {null};
                 final String[] error = {null};
 
                 client.stream(new AgentRequest(config.model, system, history, maxOut),
@@ -148,6 +149,10 @@ public final class AgentEngine {
                         @Override public void onUsage(int prompt, int completion) {
                             if (prompt >= 0) usage[0] = prompt;
                             if (completion >= 0) usage[1] = completion;
+                        }
+
+                        @Override public void onFinishReason(String reason) {
+                            finishReason[0] = reason;
                         }
 
                         @Override public void onDone() {
@@ -199,6 +204,21 @@ public final class AgentEngine {
                 int afterTurn = contextUsed + TokenEstimator.estimateMessage(assistant);
 
                 if (!assistant.hasToolCalls()) {
+                    if (isTruncated(finishReason[0])
+                        && steps < Math.max(1, config.maxSteps)) {
+                        // The model hit the output cap mid-answer: ask it to
+                        // continue instead of silently ending with half a file.
+                        AgentMessage nudge = AgentMessage.user(
+                            "Your previous answer was cut off by the output token limit. "
+                                + "Continue exactly where you stopped. "
+                                + "Do not repeat anything already written.");
+                        synchronized (session.messages) {
+                            session.messages.add(nudge);
+                        }
+                        store.save(session);
+                        listener.onStatus("Continuing");
+                        continue;
+                    }
                     session.lastContextTokens = afterTurn;
                     store.save(session);
                     listener.onContext(afterTurn, config.contextWindow);
@@ -246,6 +266,11 @@ public final class AgentEngine {
         }
     }
 
+    /** True when the provider stopped because of the output token limit. */
+    static boolean isTruncated(String finishReason) {
+        return "length".equals(finishReason) || "max_tokens".equals(finishReason);
+    }
+
     /** Short human status for the thinking row, e.g. "Reading Main.java". */
     public static String toolStatus(String name, String argsJson) {
         String path = "";
@@ -269,6 +294,7 @@ public final class AgentEngine {
             case AgentTools.READ_FILE:
                 return "Reading " + (path.isEmpty() ? "file" : path);
             case AgentTools.WRITE_FILE:
+            case AgentTools.EDIT_FILE:
                 return "Editing " + (path.isEmpty() ? "file" : path);
             case AgentTools.LIST_FILES:
                 return "Listing " + (path.isEmpty() ? "project" : path);

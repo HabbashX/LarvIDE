@@ -52,33 +52,56 @@ public final class AnthropicClient implements AgentClient {
     @Override
     public void stream(AgentRequest request, AgentStreamListener listener) throws Exception {
         JsonObject body = buildBody(request);
-        HttpURLConnection con = (HttpURLConnection) new URL(endpoint).openConnection();
-        connection = con;
-        try {
-            con.setRequestMethod("POST");
-            con.setConnectTimeout(20_000);
-            con.setReadTimeout(180_000);
-            con.setDoOutput(true);
-            con.setRequestProperty("Content-Type", "application/json");
-            con.setRequestProperty("Accept", "text/event-stream");
-            con.setRequestProperty("x-api-key", apiKey);
-            con.setRequestProperty("anthropic-version", API_VERSION);
-            byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
-            con.setFixedLengthStreamingMode(payload.length);
-            try (OutputStream os = con.getOutputStream()) {
-                os.write(payload);
+        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+        for (int attempt = 1; ; attempt++) {
+            if (cancelled.get()) throw new IOException("Cancelled");
+            HttpURLConnection con = (HttpURLConnection) new URL(endpoint).openConnection();
+            connection = con;
+            int code;
+            try {
+                con.setRequestMethod("POST");
+                con.setConnectTimeout(20_000);
+                con.setReadTimeout(180_000);
+                con.setDoOutput(true);
+                con.setRequestProperty("Content-Type", "application/json");
+                con.setRequestProperty("Accept", "text/event-stream");
+                con.setRequestProperty("x-api-key", apiKey);
+                con.setRequestProperty("anthropic-version", API_VERSION);
+                con.setFixedLengthStreamingMode(payload.length);
+                try (OutputStream os = con.getOutputStream()) {
+                    os.write(payload);
+                }
+                code = con.getResponseCode();
+            } catch (IOException e) {
+                // Connection refused, timeout before any data: safe to retry.
+                con.disconnect();
+                connection = null;
+                if (attempt >= RetrySupport.MAX_ATTEMPTS) throw e;
+                RetrySupport.sleep(RetrySupport.backoffMillis(attempt, null), cancelled);
+                continue;
             }
-            int code = con.getResponseCode();
             if (code >= 400) {
-                throw new IOException(friendlyError(code, readAll(con)));
+                String errorBody = readAll(con);
+                String retryAfter = con.getHeaderField("Retry-After");
+                con.disconnect();
+                connection = null;
+                if (RetrySupport.retryableStatus(code)
+                    && attempt < RetrySupport.MAX_ATTEMPTS) {
+                    RetrySupport.sleep(
+                        RetrySupport.backoffMillis(attempt, retryAfter), cancelled);
+                    continue;
+                }
+                throw new IOException(friendlyError(code, errorBody));
             }
             try (BufferedReader r = new BufferedReader(new InputStreamReader(
                     con.getInputStream(), StandardCharsets.UTF_8))) {
+                // Never retried once streaming started: text would repeat.
                 parseSse(r, listener);
+            } finally {
+                connection = null;
+                con.disconnect();
             }
-        } finally {
-            connection = null;
-            con.disconnect();
+            return;
         }
     }
 
@@ -282,6 +305,12 @@ public final class AnthropicClient implements AgentClient {
                     JsonObject usage = json.has("usage") && json.get("usage").isJsonObject()
                         ? json.getAsJsonObject("usage") : null;
                     if (usage != null) listener.onUsage(-1, intOr(usage, "output_tokens"));
+                    JsonObject delta = json.has("delta") && json.get("delta").isJsonObject()
+                        ? json.getAsJsonObject("delta") : null;
+                    if (delta != null && delta.has("stop_reason")
+                        && !delta.get("stop_reason").isJsonNull()) {
+                        listener.onFinishReason(delta.get("stop_reason").getAsString());
+                    }
                     break;
                 }
                 case "error": {

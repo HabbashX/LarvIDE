@@ -53,35 +53,58 @@ public final class OpenAiClient implements AgentClient {
     @Override
     public void stream(AgentRequest request, AgentStreamListener listener) throws Exception {
         JsonObject body = buildBody(request);
-        HttpURLConnection con = (HttpURLConnection) new URL(endpoint).openConnection();
-        connection = con;
-        try {
-            con.setRequestMethod("POST");
-            con.setConnectTimeout(20_000);
-            con.setReadTimeout(180_000);
-            con.setDoOutput(true);
-            con.setRequestProperty("Content-Type", "application/json");
-            con.setRequestProperty("Accept", "text/event-stream");
-            con.setRequestProperty("Authorization", "Bearer " + apiKey);
-            if (endpoint.contains("openrouter.ai")) {
-                con.setRequestProperty("X-Title", "Larv Code");
+        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+        for (int attempt = 1; ; attempt++) {
+            if (cancelled.get()) throw new IOException("Cancelled");
+            HttpURLConnection con = (HttpURLConnection) new URL(endpoint).openConnection();
+            connection = con;
+            int code;
+            try {
+                con.setRequestMethod("POST");
+                con.setConnectTimeout(20_000);
+                con.setReadTimeout(180_000);
+                con.setDoOutput(true);
+                con.setRequestProperty("Content-Type", "application/json");
+                con.setRequestProperty("Accept", "text/event-stream");
+                con.setRequestProperty("Authorization", "Bearer " + apiKey);
+                if (endpoint.contains("openrouter.ai")) {
+                    con.setRequestProperty("X-Title", "Larv Code");
+                }
+                con.setFixedLengthStreamingMode(payload.length);
+                try (OutputStream os = con.getOutputStream()) {
+                    os.write(payload);
+                }
+                code = con.getResponseCode();
+            } catch (IOException e) {
+                // Connection refused, timeout before any data: safe to retry.
+                con.disconnect();
+                connection = null;
+                if (attempt >= RetrySupport.MAX_ATTEMPTS) throw e;
+                RetrySupport.sleep(RetrySupport.backoffMillis(attempt, null), cancelled);
+                continue;
             }
-            byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
-            con.setFixedLengthStreamingMode(payload.length);
-            try (OutputStream os = con.getOutputStream()) {
-                os.write(payload);
-            }
-            int code = con.getResponseCode();
             if (code >= 400) {
-                throw new IOException(friendlyError(code, readAll(con)));
+                String errorBody = readAll(con);
+                String retryAfter = con.getHeaderField("Retry-After");
+                con.disconnect();
+                connection = null;
+                if (RetrySupport.retryableStatus(code)
+                    && attempt < RetrySupport.MAX_ATTEMPTS) {
+                    RetrySupport.sleep(
+                        RetrySupport.backoffMillis(attempt, retryAfter), cancelled);
+                    continue;
+                }
+                throw new IOException(friendlyError(code, errorBody));
             }
             try (BufferedReader r = new BufferedReader(new InputStreamReader(
                     con.getInputStream(), StandardCharsets.UTF_8))) {
+                // Never retried once streaming started: text would repeat.
                 parseSse(r, listener);
+            } finally {
+                connection = null;
+                con.disconnect();
             }
-        } finally {
-            connection = null;
-            con.disconnect();
+            return;
         }
     }
 
@@ -204,6 +227,9 @@ public final class OpenAiClient implements AgentClient {
                 ? json.getAsJsonArray("choices") : null;
             if (choices != null && choices.size() > 0) {
                 JsonObject choice = choices.get(0).getAsJsonObject();
+                if (choice.has("finish_reason") && !choice.get("finish_reason").isJsonNull()) {
+                    listener.onFinishReason(choice.get("finish_reason").getAsString());
+                }
                 JsonObject delta = choice.has("delta") && choice.get("delta").isJsonObject()
                     ? choice.getAsJsonObject("delta") : null;
                 if (delta != null) {

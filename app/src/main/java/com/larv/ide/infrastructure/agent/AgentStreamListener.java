@@ -20,6 +20,13 @@ public interface AgentStreamListener {
      */
     void onUsage(int promptTokens, int completionTokens);
 
+    /**
+     * Why the model stopped, as reported by the provider: "stop", "length",
+     * "tool_calls", "max_tokens", ... Used to continue a truncated answer.
+     */
+    default void onFinishReason(String reason) {
+    }
+
     void onDone();
 
     void onError(String message);
