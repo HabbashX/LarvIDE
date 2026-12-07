@@ -595,6 +595,17 @@ public class MainActivity extends AppCompatActivity
             .show();
     }
 
+    // Hardware keyboards: IDE shortcuts are handled before the focused view,
+    // except in the terminal, where the PTY must receive every key unchanged.
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
+            && KeyboardShortcuts.handle(this, event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
     @Override
     public void onBackPressed() {
         if (fullScreen) {

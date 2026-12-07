@@ -805,6 +805,14 @@ public class SettingsDialog {
         pane.addView(toggle(activity, accent, "Auto save",
                 prefs.getBoolean("autosaveEnabled", true),
                 (b, checked) -> prefs.edit().putBoolean("autosaveEnabled", checked).apply()));
+        pane.addView(toggle(activity, accent,
+                "Hardware keyboard shortcuts (Ctrl+S save, Ctrl+P search, Ctrl+B project, "
+                    + "Ctrl+` terminal, Ctrl+W close tab, F5 run, Shift+F5 stop)",
+                com.larv.ide.ui.activity.KeyboardShortcuts.enabled(prefs),
+                (b, checked) -> prefs.edit()
+                    .putBoolean(com.larv.ide.ui.activity.KeyboardShortcuts.PREF_ENABLED,
+                        checked)
+                    .apply()));
 
         pane.addView(divider(activity));
         pane.addView(sectionTitle(activity, "Font Size"));
