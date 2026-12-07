@@ -73,6 +73,12 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_close_project) {
             activity.projectManager.closeProject();
             return true;
+        } else if (itemId == R.id.menu_import_zip) {
+            activity.importProjectZip();
+            return true;
+        } else if (itemId == R.id.menu_export_zip) {
+            activity.exportProjectZip();
+            return true;
         } else if (itemId == R.id.menu_undo) {
             runOnCurrentEditor(f -> f.execAction("undo"));
             return true;

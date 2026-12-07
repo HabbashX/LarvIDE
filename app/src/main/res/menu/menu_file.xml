@@ -28,4 +28,12 @@
     <item
         android:id="@+id/menu_close_project"
         android:title="Close Project" />
+
+    <item
+        android:id="@+id/menu_import_zip"
+        android:title="Import Project from ZIP..." />
+
+    <item
+        android:id="@+id/menu_export_zip"
+        android:title="Export Project as ZIP..." />
 </menu>

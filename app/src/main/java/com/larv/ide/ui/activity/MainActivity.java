@@ -187,12 +187,30 @@ public class MainActivity extends AppCompatActivity
     com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend embeddedBackend;
     SessionManager sessionManager;
 
+    private androidx.activity.result.ActivityResultLauncher<String> exportZipLauncher;
+    private androidx.activity.result.ActivityResultLauncher<String[]> importZipLauncher;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         applySelectedTheme();
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        // SAF document pickers: export writes to a user-chosen file, import
+        // reads a ZIP the user picks and extracts it into the projects folder.
+        exportZipLauncher = registerForActivityResult(
+            new androidx.activity.result.contract.ActivityResultContracts
+                .CreateDocument("application/zip"),
+            uri -> {
+                if (uri != null) exportProjectTo(uri);
+            });
+        importZipLauncher = registerForActivityResult(
+            new androidx.activity.result.contract.ActivityResultContracts
+                .OpenDocument(),
+            uri -> {
+                if (uri != null) importProjectFrom(uri);
+            });
         menuBarView = findViewById(R.id.menuBar);
         statusBarView = findViewById(R.id.statusBar);
 
@@ -611,6 +629,113 @@ public class MainActivity extends AppCompatActivity
                 }
             }
         }
+    }
+
+    // ---- Project ZIP import / export ---------------------------------------
+
+    /** Let the user pick a destination file and archive the open project. */
+    void exportProjectZip() {
+        Project project = currentProject;
+        if (project == null) {
+            Toast.makeText(this, "Open a project first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        exportZipLauncher.launch(
+            com.larv.ide.infrastructure.project.ProjectArchive
+                .suggestedFileName(project.getRootDir()));
+    }
+
+    /** Let the user pick a ZIP, extract it next to the other projects, open it. */
+    void importProjectZip() {
+        if (projectManager == null) return;
+        importZipLauncher.launch(new String[]{"application/zip", "application/octet-stream"});
+    }
+
+    private void exportProjectTo(Uri uri) {
+        final Project project = currentProject;
+        if (project == null) return;
+        Toast.makeText(this, "Exporting project…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String error = null;
+            try (java.io.OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null) throw new java.io.IOException("Cannot open the selected file");
+                com.larv.ide.infrastructure.project.ProjectArchive.zip(
+                    project.getRootDir(), out);
+                com.larv.ide.infrastructure.logging.AppLog.i("Project",
+                    "Exported " + project.getName() + " as ZIP");
+            } catch (Exception e) {
+                error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                com.larv.ide.infrastructure.logging.AppLog.e("Project",
+                    "ZIP export failed: " + error);
+            }
+            final String message = error;
+            runOnUiThread(() -> Toast.makeText(this, message == null
+                ? "Project exported"
+                : "Export failed: " + message, Toast.LENGTH_LONG).show());
+        }, "zip-export").start();
+    }
+
+    private void importProjectFrom(Uri uri) {
+        Toast.makeText(this, "Importing project…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            File destination = null;
+            String error = null;
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException("Cannot read the selected file");
+                String name = archiveDisplayName(uri);
+                if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
+                    name = name.substring(0, name.length() - 4);
+                }
+                destination = com.larv.ide.infrastructure.project.ProjectArchive
+                    .uniqueDirectory(projectManager.getProjectsRootDir(), name);
+                com.larv.ide.infrastructure.project.ProjectArchive.unzip(in, destination);
+                com.larv.ide.infrastructure.logging.AppLog.i("Project",
+                    "Imported ZIP into " + destination.getAbsolutePath());
+            } catch (Exception e) {
+                error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                com.larv.ide.infrastructure.logging.AppLog.e("Project",
+                    "ZIP import failed: " + error);
+                if (destination != null) deleteRecursively(destination);
+            }
+            final String message = error;
+            final File imported = destination;
+            runOnUiThread(() -> {
+                if (message != null) {
+                    Toast.makeText(this, "Import failed: " + message,
+                        Toast.LENGTH_LONG).show();
+                    return;
+                }
+                projectManager.openProject(
+                    new Project(imported.getName(), imported.getAbsolutePath()));
+                Toast.makeText(this, "Imported " + imported.getName(),
+                    Toast.LENGTH_SHORT).show();
+            });
+        }, "zip-import").start();
+    }
+
+    private String archiveDisplayName(Uri uri) {
+        try (android.database.Cursor cursor = getContentResolver()
+            .query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(
+                    android.provider.OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) {
+                    String name = cursor.getString(index);
+                    if (name != null && !name.trim().isEmpty()) return name.trim();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return "imported";
+    }
+
+    private static void deleteRecursively(File file) {
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) deleteRecursively(child);
+        }
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
     }
 
     private void restoreLastProject() {
