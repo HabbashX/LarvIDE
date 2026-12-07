@@ -146,6 +146,7 @@ public final class PackageBrowserDialog {
             addChip(chips, "Databases", PackageCatalog.Category.DATABASES, false);
             addChip(chips, "Build tools", PackageCatalog.Category.BUILD_TOOLS, false);
             addChip(chips, "Tools", PackageCatalog.Category.TOOLS, false);
+            addChip(chips, "Language servers", PackageCatalog.Category.LSP, false);
 
             MaterialButton toolkit = new MaterialButton(activity, null,
                 com.google.android.material.R.attr.materialButtonOutlinedStyle);

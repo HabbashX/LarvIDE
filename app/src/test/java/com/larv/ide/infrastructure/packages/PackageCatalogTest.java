@@ -64,6 +64,31 @@ public class PackageCatalogTest {
     }
 
     @Test
+    public void languageServersAreOfferedInTheirOwnCategory() {
+        List<PackageCatalog.Entry> servers =
+            PackageCatalog.forCategory(PackageCatalog.Category.LSP);
+        assertFalse(servers.isEmpty());
+        for (String id : new String[]{"python-lsp", "typescript-lsp", "bash-lsp",
+            "web-lsp", "yaml-lsp", "php-lsp", "ruby-lsp", "go-lsp", "rust-lsp",
+            "sql-lsp", "lua-lsp", "cmake-lsp", "asm-lsp"}) {
+            PackageCatalog.Entry entry = PackageCatalog.byId(id);
+            assertNotNull("missing language server " + id, entry);
+            assertEquals(PackageCatalog.Category.LSP, entry.category);
+            assertNotNull("no binary to verify for " + id, entry.verifyBinary);
+        }
+    }
+
+    @Test
+    public void commandOnlyServersRecordAnInstallFlag() {
+        for (PackageCatalog.Entry entry : PackageCatalog.forCategory(
+            PackageCatalog.Category.LSP)) {
+            if (entry.command != null) {
+                assertNotNull("no flag key for " + entry.id, entry.flagKey);
+            }
+        }
+    }
+
+    @Test
     public void unknownIdsReturnNull() {
         assertNull(PackageCatalog.byId(null));
         assertNull(PackageCatalog.byId("definitely-not-a-package"));

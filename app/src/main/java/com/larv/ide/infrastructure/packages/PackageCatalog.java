@@ -21,7 +21,8 @@ public final class PackageCatalog {
         LANGUAGES("Languages"),
         DATABASES("Databases"),
         BUILD_TOOLS("Build tools"),
-        TOOLS("Tools");
+        TOOLS("Tools"),
+        LSP("Language servers");
 
         public final String label;
 
@@ -84,6 +85,14 @@ public final class PackageCatalog {
                               String description) {
         return new Entry(id, title, Category.TOOLS, Collections.singletonList(pkg),
             null, null, verify, description);
+    }
+
+    /** A language server: dpkg packages plus an optional npm/pip/gem/go command. */
+    private static Entry lsp(String id, String title, List<String> packages,
+                             String command, String flagKey, String verify,
+                             String description) {
+        return new Entry(id, title, Category.LSP, packages, command, flagKey, verify,
+            description);
     }
 
     private static final List<Entry> ENTRIES = Collections.unmodifiableList(Arrays.asList(
@@ -208,16 +217,71 @@ public final class PackageCatalog {
             "Alternative interactive shell."),
         util("fish", "Fish", "fish", "fish",
             "User-friendly interactive shell."),
-        util("lua-lsp", "Lua language server", "lua-language-server", "lua-language-server",
-            "Lua LSP server (used by Settings → Language Servers)."),
-        util("swift-lsp", "Swift language server", "sourcekit-lsp", "sourcekit-lsp",
-            "SourceKit-LSP for Swift projects."),
-        util("cmake-lsp", "CMake language server", "neocmakelsp", "neocmakelsp",
-            "CMake LSP server."),
-        util("asm-lsp", "Assembly language server", "asm-lsp", "asm-lsp",
-            "Assembly LSP server."),
-        util("jq-lsp", "jq language server", "jq-lsp", "jq-lsp",
-            "jq LSP server.")
+        // ------------------------------------------------------ language servers
+        // Installing a server never enables it: enable it in Settings → Language
+        // Servers once it is present in the Linux environment.
+        lsp("lua-lsp", "Lua language server", Collections.singletonList("lua-language-server"),
+            null, null, "lua-language-server",
+            "Lua LSP server. After installing, enable it in Settings → Language Servers."),
+        lsp("swift-lsp", "Swift language server", Collections.singletonList("sourcekit-lsp"),
+            null, null, "sourcekit-lsp",
+            "SourceKit-LSP for Swift projects. Heavy: needs a large Swift toolchain."),
+        lsp("cmake-lsp", "CMake language server", Collections.singletonList("neocmakelsp"),
+            null, null, "neocmakelsp",
+            "CMake completion and diagnostics for CMakeLists.txt."),
+        lsp("asm-lsp", "Assembly language server", Collections.singletonList("asm-lsp"),
+            null, null, "asm-lsp",
+            "Completion and hovers for assembly files."),
+        lsp("jq-lsp", "jq language server", Collections.singletonList("jq-lsp"),
+            null, null, "jq-lsp",
+            "Language server for jq programs."),
+        lsp("python-lsp", "Python language server (pylsp)",
+            Arrays.asList("python", "python-pip"),
+            "pip install python-lsp-server", "lsp-python", "pylsp",
+            "Completion, linting and go-to-definition for Python via python-lsp-server."),
+        lsp("typescript-lsp", "TypeScript / JavaScript language server",
+            Arrays.asList("nodejs", "npm"),
+            "npm install -g typescript typescript-language-server",
+            "lsp-typescript", "typescript-language-server",
+            "IntelliSense for .js, .ts, .jsx and .tsx files."),
+        lsp("bash-lsp", "Bash / Shell language server",
+            Arrays.asList("nodejs", "npm"),
+            "npm install -g bash-language-server",
+            "lsp-bash", "bash-language-server",
+            "Completion and diagnostics for shell scripts."),
+        lsp("web-lsp", "HTML / CSS / JSON language server",
+            Arrays.asList("nodejs", "npm"),
+            "npm install -g vscode-langservers-extracted",
+            "lsp-web", "vscode-json-language-server",
+            "HTML, CSS and JSON servers from VS Code, installed together."),
+        lsp("yaml-lsp", "YAML language server",
+            Arrays.asList("nodejs", "npm"),
+            "npm install -g yaml-language-server",
+            "lsp-yaml", "yaml-language-server",
+            "Schema-aware completion and validation for YAML files."),
+        lsp("php-lsp", "PHP language server (Intelephense)",
+            Arrays.asList("nodejs", "npm"),
+            "npm install -g intelephense",
+            "lsp-php", "intelephense",
+            "Completion, hovers and diagnostics for PHP."),
+        lsp("ruby-lsp", "Ruby language server (Solargraph)",
+            Collections.singletonList("ruby"),
+            "gem install solargraph", "lsp-ruby", "solargraph",
+            "Completion and diagnostics for Ruby projects."),
+        lsp("go-lsp", "Go language server (gopls)",
+            Collections.singletonList("golang"),
+            "GOBIN=$PREFIX/bin go install golang.org/x/tools/gopls@latest",
+            "lsp-go", "gopls",
+            "The official Go language server. Needs the Go toolchain."),
+        lsp("rust-lsp", "Rust language server (rust-analyzer)",
+            Collections.singletonList("rust-analyzer"),
+            null, null, "rust-analyzer",
+            "rust-analyzer for completion, types and diagnostics. Heavy on 2 GB devices."),
+        lsp("sql-lsp", "SQL language server",
+            Arrays.asList("nodejs", "npm"),
+            "npm install -g sql-language-server",
+            "lsp-sql", "sql-language-server",
+            "Completion and diagnostics for SQL files.")
     ));
 
     public static List<Entry> all() {

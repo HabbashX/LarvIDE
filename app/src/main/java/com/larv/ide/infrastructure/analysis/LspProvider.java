@@ -41,50 +41,50 @@ public final class LspProvider {
         list.add(new LspProvider("java", "java", "Java", "jdtls",
             "Eclipse JDT Language Server — manual install (not packaged by Termux)", true));
         list.add(new LspProvider("python", "python", "Python", "pylsp",
-            "python-lsp-server — Packages → pip", false));
+            "python-lsp-server — Packages → Language servers", false));
         list.add(new LspProvider("cpp", "cpp", "C/C++", "clangd",
             "clang — bundles clangd (Packages → Languages)", false));
         list.add(new LspProvider("typescript", "typescript", "TypeScript / JavaScript",
             "typescript-language-server --stdio",
-            "typescript-language-server — Packages → npm (npm install -g typescript-language-server)", false));
+            "typescript-language-server — Packages → Language servers", false));
         list.add(new LspProvider("go", "go", "Go", "gopls",
-            "gopls — run: go install golang.org/x/tools/gopls@latest", false));
+            "gopls — Packages → Language servers", false));
         list.add(new LspProvider("rust", "rust", "Rust", "rust-analyzer",
-            "rust-analyzer — manual install (large)", true));
+            "rust-analyzer — Packages → Language servers (large)", true));
         list.add(new LspProvider("php", "php", "PHP", "intelephense --stdio",
-            "intelephense — run: npm install -g intelephense", false));
+            "intelephense — Packages → Language servers", false));
         list.add(new LspProvider("ruby", "ruby", "Ruby", "solargraph stdio",
-            "solargraph — run: gem install solargraph", false));
+            "solargraph — Packages → Language servers", false));
         list.add(new LspProvider("lua", "lua", "Lua", "lua-language-server",
-            "lua-language-server — Packages → Tools", false));
+            "lua-language-server — Packages → Language servers", false));
         list.add(new LspProvider("bash", "shellscript", "Bash / Shell",
             "bash-language-server start",
-            "bash-language-server — run: npm install -g bash-language-server", false));
+            "bash-language-server — Packages → Language servers", false));
         list.add(new LspProvider("json", "json", "JSON",
             "vscode-json-language-server --stdio",
-            "vscode-langservers-extracted — run: npm install -g vscode-langservers-extracted",
+            "vscode-langservers-extracted — Packages → Language servers",
             false));
         list.add(new LspProvider("html", "html", "HTML",
             "vscode-html-language-server --stdio",
-            "vscode-langservers-extracted — run: npm install -g vscode-langservers-extracted",
+            "vscode-langservers-extracted — Packages → Language servers",
             false));
         list.add(new LspProvider("css", "css", "CSS",
             "vscode-css-language-server --stdio",
-            "vscode-langservers-extracted — run: npm install -g vscode-langservers-extracted",
+            "vscode-langservers-extracted — Packages → Language servers",
             false));
         list.add(new LspProvider("yaml", "yaml", "YAML",
             "yaml-language-server --stdio",
-            "yaml-language-server — run: npm install -g yaml-language-server", false));
+            "yaml-language-server — Packages → Language servers", false));
         list.add(new LspProvider("sql", "sql", "SQL",
             "sql-language-server up --method stdio",
-            "sql-language-server — npm (when available; SQL files still run via psql/sqlite3)",
+            "sql-language-server — Packages → Language servers",
             false));
         list.add(new LspProvider("swift", "swift", "Swift", "sourcekit-lsp",
-            "sourcekit-lsp — Packages → Tools", true));
+            "sourcekit-lsp — Packages → Language servers", true));
         list.add(new LspProvider("cmake", "cmake", "CMake", "neocmakelsp --stdio",
-            "neocmakelsp — Packages → Tools", false));
+            "neocmakelsp — Packages → Language servers", false));
         list.add(new LspProvider("asm", "asm", "Assembly", "asm-lsp",
-            "asm-lsp — Packages → Tools", false));
+            "asm-lsp — Packages → Language servers", false));
         ALL = Collections.unmodifiableList(list);
     }
 
