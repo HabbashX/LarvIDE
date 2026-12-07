@@ -101,6 +101,7 @@ public class MainActivity extends AppCompatActivity
     private android.widget.TextView welcomeInstallStatus;
     private android.widget.ProgressBar welcomeInstallProgress;
     private com.google.android.material.button.MaterialButton btnWelcomeInstall;
+    private View welcomeActions;
     TabLayout tabLayout;
     private ImageButton newTabButton;
     private ImageButton btnSplitEditor;
@@ -448,17 +449,21 @@ public class MainActivity extends AppCompatActivity
             welcomeInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.success));
             btnWelcomeInstall.setVisibility(View.GONE);
             welcomeInstallProgress.setVisibility(View.GONE);
+            // Only now may the user start working: the runtime is mandatory.
+            welcomeActions.setVisibility(View.VISIBLE);
         } else if (!arm64) {
             welcomeInstallStatus.setText("Not supported on this device (arm64 required)");
             welcomeInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.error));
             btnWelcomeInstall.setVisibility(View.GONE);
             welcomeInstallProgress.setVisibility(View.GONE);
+            welcomeActions.setVisibility(View.GONE);
         } else {
             welcomeInstallStatus.setText("Not installed · required");
             welcomeInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.warning));
             btnWelcomeInstall.setVisibility(View.VISIBLE);
             btnWelcomeInstall.setEnabled(true);
             btnWelcomeInstall.setText("Download Linux environment");
+            welcomeActions.setVisibility(View.GONE);
         }
     }
 
@@ -644,6 +649,7 @@ public class MainActivity extends AppCompatActivity
         welcomeInstallStatus = findViewById(R.id.welcomeInstallStatus);
         welcomeInstallProgress = findViewById(R.id.welcomeInstallProgress);
         btnWelcomeInstall = findViewById(R.id.btnWelcomeInstall);
+        welcomeActions = findViewById(R.id.welcomeActions);
         btnWelcomeInstall.setOnClickListener(v -> startEmbeddedInstall(
             welcomeInstallProgress, welcomeInstallStatus, btnWelcomeInstall, null));
         refreshWelcomeRuntime();
