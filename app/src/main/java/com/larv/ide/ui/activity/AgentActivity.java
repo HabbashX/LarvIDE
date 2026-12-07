@@ -440,11 +440,27 @@ public class AgentActivity extends AppCompatActivity implements AgentChatAdapter
             texts.addView(sub);
             row.addView(texts);
 
+            TextView rename = new TextView(this);
+            rename.setText("Rename");
+            rename.setTextSize(10);
+            rename.setTextColor(getColorCompat(R.color.text_secondary));
+            rename.setPadding(dp(6), dp(6), dp(6), dp(6));
+            rename.setOnClickListener(v -> showRenameDialog(s, ref));
+            row.addView(rename);
+
+            TextView share = new TextView(this);
+            share.setText("Share");
+            share.setTextSize(10);
+            share.setTextColor(getColorCompat(R.color.text_secondary));
+            share.setPadding(dp(6), dp(6), dp(6), dp(6));
+            share.setOnClickListener(v -> shareSession(s));
+            row.addView(share);
+
             TextView delete = new TextView(this);
             delete.setText("\u2715");
             delete.setTextSize(14);
             delete.setTextColor(getColorCompat(R.color.text_disabled));
-            delete.setPadding(dp(12), dp(6), dp(6), dp(6));
+            delete.setPadding(dp(8), dp(6), dp(6), dp(6));
             delete.setOnClickListener(v -> confirmDelete(s, ref));
             row.addView(delete);
 
@@ -463,6 +479,84 @@ public class AgentActivity extends AppCompatActivity implements AgentChatAdapter
             .setPositiveButton("New session", (d, w) -> newSession())
             .setNegativeButton("Close", null)
             .show();
+    }
+
+    private void showRenameDialog(AgentSession target, AlertDialog[] parentRef) {
+        EditText field = new EditText(this);
+        field.setText(target.title == null ? "" : target.title);
+        field.setSingleLine(true);
+        field.setTextColor(getColorCompat(R.color.text_primary));
+        field.setHint("Session name");
+        field.setHintTextColor(getColorCompat(R.color.text_disabled));
+        field.setBackgroundResource(R.drawable.edittext_ide);
+        int pad = dp(10);
+        field.setPadding(pad, pad, pad, pad);
+        new AlertDialog.Builder(this)
+            .setTitle("Rename session")
+            .setView(field)
+            .setPositiveButton("Rename", (d, w) -> {
+                String title = field.getText().toString().trim();
+                if (title.isEmpty()) return;
+                if (parentRef[0] != null) parentRef[0].dismiss();
+                ioExecutor.execute(() -> {
+                    AgentSession loaded = store.load(target.id);
+                    if (loaded != null) {
+                        loaded.title = title;
+                        store.save(loaded);
+                    }
+                    post(this::showSessions);
+                });
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    /** Exports the conversation as Markdown through the system share sheet. */
+    private void shareSession(AgentSession target) {
+        ioExecutor.execute(() -> {
+            AgentSession full = store.load(target.id);
+            if (full == null) return;
+            StringBuilder sb = new StringBuilder();
+            sb.append("# ").append(full.title == null ? "Larv Agent session" : full.title)
+                .append("\n\n");
+            if (full.projectPath != null && !full.projectPath.isEmpty()) {
+                sb.append("Project: ").append(full.projectPath).append("\n\n");
+            }
+            synchronized (full.messages) {
+                for (AgentMessage m : full.messages) {
+                    if (m.isUser()) {
+                        sb.append("## User\n\n").append(m.displayText()).append("\n\n");
+                    } else if (m.isAssistant()) {
+                        if (m.content != null && !m.content.isEmpty()) {
+                            sb.append("## Assistant\n\n").append(m.content).append("\n\n");
+                        }
+                        if (m.hasToolCalls()) {
+                            for (AgentMessage.ToolCall call : m.toolCalls) {
+                                sb.append("Tool call: `").append(call.name)
+                                    .append("`\n\n");
+                            }
+                        }
+                    } else if (m.isTool()) {
+                        String result = m.content == null ? "" : m.content;
+                        if (result.length() > 800) {
+                            result = result.substring(0, 800) + "\n…";
+                        }
+                        sb.append("<details><summary>").append(m.toolName)
+                            .append(" result</summary>\n\n```\n").append(result)
+                            .append("\n```\n\n</details>\n\n");
+                    }
+                }
+            }
+            final String text = sb.toString();
+            post(() -> {
+                Intent intent = new Intent(Intent.ACTION_SEND);
+                intent.setType("text/plain");
+                intent.putExtra(Intent.EXTRA_SUBJECT,
+                    full.title == null ? "Larv Agent session" : full.title);
+                intent.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(intent, "Share session"));
+            });
+        });
     }
 
     private void confirmDelete(AgentSession target, AlertDialog[] parentRef) {
@@ -580,6 +674,11 @@ public class AgentActivity extends AppCompatActivity implements AgentChatAdapter
         if (planOnly) {
             text += "\n\n(Plan mode is on: no file changes and no commands are possible "
                 + "right now. Propose the plan and wait for approval.)";
+        }
+        // Tell the agent what the user is looking at, so it does not have to
+        // ask or guess which file the request is about.
+        if (!activeFilePath.isEmpty() && !text.contains(activeFilePath)) {
+            text += "\n\n[Context: the user is currently editing " + activeFilePath + "]";
         }
         AgentMessage userMessage = AgentMessage.user(text);
         userMessage.display = raw;

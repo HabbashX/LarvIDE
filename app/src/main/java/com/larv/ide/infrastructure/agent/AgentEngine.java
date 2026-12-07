@@ -255,6 +255,7 @@ public final class AgentEngine {
                         }
                     }
                     boolean isError = result.startsWith("Error:");
+                    result = capToolResult(result);
                     com.larv.ide.infrastructure.logging.AppLog.i("Agent",
                         call.name + (isError ? " failed" : " ok") + " ("
                             + (result == null ? 0 : result.length()) + " chars)");
@@ -281,6 +282,21 @@ public final class AgentEngine {
             com.larv.ide.infrastructure.logging.AppLog.i("Agent", "Run finished");
             listener.onFinished();
         }
+    }
+
+    /** Tool output is useful whole for small results, but a build log can be
+     *  megabytes: keep the head and the tail so the error at the end survives. */
+    private static final int MAX_TOOL_RESULT_CHARS = 24_000;
+
+    static String capToolResult(String result) {
+        if (result == null || result.length() <= MAX_TOOL_RESULT_CHARS) return result;
+        int head = 18_000;
+        int tail = MAX_TOOL_RESULT_CHARS - head;
+        int omitted = result.length() - head - tail;
+        return result.substring(0, head)
+            + "\n… [" + omitted + " characters omitted to fit the context window; "
+            + "re-read the file or command with a narrower scope if you need them]\n"
+            + result.substring(result.length() - tail);
     }
 
     /** Tools that change the project or run code: blocked in plan mode. */
