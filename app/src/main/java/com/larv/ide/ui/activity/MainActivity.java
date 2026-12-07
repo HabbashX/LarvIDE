@@ -642,6 +642,99 @@ public class MainActivity extends AppCompatActivity
         }
     }
 
+    // ---- Local history -----------------------------------------------------
+
+    /** Browse and restore earlier versions of the current file. */
+    void showLocalHistory() {
+        final String path = currentEditorFile;
+        if (path == null || path.isEmpty()) {
+            Toast.makeText(this, "Open a file first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final File file = new File(path);
+        new Thread(() -> {
+            com.larv.ide.infrastructure.io.LocalHistory history =
+                com.larv.ide.infrastructure.io.LocalHistory.get();
+            final java.util.List<com.larv.ide.infrastructure.io.LocalHistory.Entry> entries =
+                history == null ? java.util.Collections.emptyList() : history.entries(file);
+            runOnUiThread(() -> showLocalHistoryDialog(file, entries));
+        }, "local-history").start();
+    }
+
+    private void showLocalHistoryDialog(File file,
+            java.util.List<com.larv.ide.infrastructure.io.LocalHistory.Entry> entries) {
+        if (entries.isEmpty()) {
+            Toast.makeText(this, "No earlier versions of this file yet",
+                Toast.LENGTH_SHORT).show();
+            return;
+        }
+        java.text.SimpleDateFormat format = new java.text.SimpleDateFormat(
+            "yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault());
+        final String[] labels = new String[entries.size()];
+        for (int i = 0; i < entries.size(); i++) {
+            com.larv.ide.infrastructure.io.LocalHistory.Entry entry = entries.get(i);
+            labels[i] = format.format(new java.util.Date(entry.timestamp))
+                + "  ·  " + Math.max(1, entry.size / 1024) + " KB";
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Local history · " + file.getName())
+            .setItems(labels, (dialog, which) ->
+                confirmRestoreVersion(file, entries.get(which), labels[which]))
+            .setNegativeButton("Close", null)
+            .show();
+    }
+
+    private void confirmRestoreVersion(File file,
+            com.larv.ide.infrastructure.io.LocalHistory.Entry entry, String label) {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Restore this version?")
+            .setMessage("Replace " + file.getName() + " with the version from " + label
+                + "?\n\nThe current content is saved to history first, so you can undo this.")
+            .setPositiveButton("Restore", (dialog, which) -> restoreVersion(file, entry))
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void restoreVersion(File file,
+            com.larv.ide.infrastructure.io.LocalHistory.Entry entry) {
+        new Thread(() -> {
+            // Snapshot what is there now so the restore itself can be undone.
+            com.larv.ide.infrastructure.io.LocalHistory.recordQuietly(file);
+            boolean restored =
+                com.larv.ide.infrastructure.io.LocalHistory.get().restore(entry, file);
+            String content = null;
+            if (restored) {
+                try {
+                    content = new String(java.nio.file.Files.readAllBytes(file.toPath()),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                } catch (Exception ignored) {
+                }
+            }
+            final boolean ok = restored && content != null;
+            final String text = content;
+            runOnUiThread(() -> {
+                if (!ok) {
+                    Toast.makeText(this, "Could not restore the version",
+                        Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String path = file.getAbsolutePath();
+                OpenFile open = findOpenFile(path);
+                if (open != null) {
+                    open.setContent(text);
+                    open.setModified(false);
+                }
+                if (editorFragment != null && path.equals(currentEditorFile)) {
+                    editorFragment.setContent(path, text);
+                }
+                updateTabModified(path, false);
+                com.larv.ide.infrastructure.logging.AppLog.i("Project",
+                    "Restored local history version of " + file.getName());
+                Toast.makeText(this, "Version restored", Toast.LENGTH_SHORT).show();
+            });
+        }, "local-history-restore").start();
+    }
+
     // ---- Project ZIP import / export ---------------------------------------
 
     /** Let the user pick a destination file and archive the open project. */

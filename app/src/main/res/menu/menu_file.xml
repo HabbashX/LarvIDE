@@ -26,6 +26,10 @@
         android:title="Save All" />
 
     <item
+        android:id="@+id/menu_local_history"
+        android:title="Local History..." />
+
+    <item
         android:id="@+id/menu_close_project"
         android:title="Close Project" />
 

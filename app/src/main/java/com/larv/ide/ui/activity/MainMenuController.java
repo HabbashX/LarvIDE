@@ -73,6 +73,9 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_close_project) {
             activity.projectManager.closeProject();
             return true;
+        } else if (itemId == R.id.menu_local_history) {
+            activity.showLocalHistory();
+            return true;
         } else if (itemId == R.id.menu_import_zip) {
             activity.importProjectZip();
             return true;

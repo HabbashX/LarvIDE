@@ -631,6 +631,8 @@ public class ProjectManager {
     public void writeFile(File file, String content, OnFileOperationCallback callback) {
         executor.execute(() -> {
             try {
+                // Keep the previous version before overwriting it.
+                com.larv.ide.infrastructure.io.LocalHistory.recordQuietly(file);
                 fileIO.write(file, content);
                 if (callback != null) callback.onSuccess(file);
             } catch (IOException e) {
