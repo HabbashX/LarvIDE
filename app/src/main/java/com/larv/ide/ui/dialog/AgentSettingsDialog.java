@@ -49,6 +49,8 @@ public final class AgentSettingsDialog {
     private EditText apiKeyField;
     private TextView modelHint;
     private TextView contextInfo;
+    private android.widget.CheckBox confirmCommandsField;
+    private android.widget.CheckBox reviewEditsField;
     private AlertDialog dialog;
     private AgentProvider lastProvider;
 
@@ -110,6 +112,24 @@ public final class AgentSettingsDialog {
         root.addView(contextInfo);
         root.addView(label("API key"));
         root.addView(apiKeyField);
+
+        final android.content.SharedPreferences agentPrefs =
+            activity.getSharedPreferences(AgentConfig.PREFS, android.content.Context.MODE_PRIVATE);
+        confirmCommandsField = new android.widget.CheckBox(activity);
+        confirmCommandsField.setText("Ask before running commands");
+        confirmCommandsField.setTextSize(12);
+        confirmCommandsField.setTextColor(
+            ContextCompat.getColor(activity, R.color.text_primary));
+        confirmCommandsField.setChecked(
+            agentPrefs.getBoolean("agentConfirmCommands", true));
+        root.addView(confirmCommandsField);
+
+        reviewEditsField = new android.widget.CheckBox(activity);
+        reviewEditsField.setText("Review file edits before applying");
+        reviewEditsField.setTextSize(12);
+        reviewEditsField.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
+        reviewEditsField.setChecked(agentPrefs.getBoolean("agentReviewEdits", false));
+        root.addView(reviewEditsField);
 
         TextView hint = new TextView(activity);
         hint.setText("Keys stay on this device in the app's private storage. "
@@ -333,6 +353,18 @@ public final class AgentSettingsDialog {
         config.apiKey = apiKeyField.getText().toString().trim();
         config.resolveContextWindow(activity);
         config.save(activity);
+        if (confirmCommandsField != null || reviewEditsField != null) {
+            android.content.SharedPreferences.Editor prefs = activity
+                .getSharedPreferences(AgentConfig.PREFS, android.content.Context.MODE_PRIVATE).edit();
+            if (confirmCommandsField != null) {
+                prefs.putBoolean("agentConfirmCommands",
+                    confirmCommandsField.isChecked());
+            }
+            if (reviewEditsField != null) {
+                prefs.putBoolean("agentReviewEdits", reviewEditsField.isChecked());
+            }
+            prefs.apply();
+        }
         AgentModelCatalog.saveCache(activity, config.provider, config.baseUrl, catalog);
         dialog.dismiss();
         if (onSaved != null) onSaved.run();

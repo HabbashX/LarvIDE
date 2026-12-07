@@ -87,6 +87,10 @@ public class AgentActivity extends AppCompatActivity implements AgentChatAdapter
         {"/review", "Review my latest changes and list problems",
             "Review my latest changes and list the problems you find. Do not change "
                 + "anything yet."},
+        {"/plan", "Plan first: no files change until you approve",
+            "Plan this task step by step. Inspect the project, then propose a short plan "
+                + "with the files you would change and why. Do not modify files or run "
+                + "commands until I approve."},
     };
 
     private static final int MAX_PROJECT_FILES = 500;
@@ -121,6 +125,11 @@ public class AgentActivity extends AppCompatActivity implements AgentChatAdapter
     private String pendingProjectPath = "";
     private String activeFilePath = "";
     private boolean running;
+    /** Plan mode for the current run: mutating tools are refused. */
+    private boolean planOnly;
+    /** "Allow for this session" answered in an approval dialog. */
+    private boolean allowAllCommands;
+    private boolean allowAllEdits;
     private String status = "Thinking";
     private String error;
 
@@ -564,7 +573,14 @@ public class AgentActivity extends AppCompatActivity implements AgentChatAdapter
             showProjectPicker();
             return;
         }
+        // /plan runs the turn in read-only mode: the agent may inspect the
+        // project and propose a plan, but cannot write files or run commands.
+        planOnly = raw.equals("/plan") || raw.startsWith("/plan ");
         String text = attachMentions(expandCommand(raw));
+        if (planOnly) {
+            text += "\n\n(Plan mode is on: no file changes and no commands are possible "
+                + "right now. Propose the plan and wait for approval.)";
+        }
         AgentMessage userMessage = AgentMessage.user(text);
         userMessage.display = raw;
         session.messages.add(userMessage);
@@ -595,9 +611,58 @@ public class AgentActivity extends AppCompatActivity implements AgentChatAdapter
         final AgentSession active = session;
         final AgentEngine runEngine = new AgentEngine(
             new EmbeddedCommandRunner(embeddedBackend, active.projectPath, cancelled::get));
+        runEngine.setApproval(this::requestApproval);
+        runEngine.setReadOnly(planOnly);
         engine = runEngine;
         engineExecutor.execute(() ->
             runEngine.run(active, config, store, engineListener, cancelled));
+    }
+
+    /**
+     * Blocking approval invoked from the agent's worker thread. Commands are
+     * confirmed by default; edit review is opt-in. "Allow for this session"
+     * stops further prompts until the activity closes.
+     */
+    private boolean requestApproval(String kind, String title, String detail) {
+        boolean isCommand = AgentTools.Approval.KIND_COMMAND.equals(kind);
+        if (isCommand) {
+            if (allowAllCommands
+                || !prefs().getBoolean("agentConfirmCommands", true)) return true;
+        } else {
+            if (allowAllEdits || !prefs().getBoolean("agentReviewEdits", false)) return true;
+        }
+        final java.util.concurrent.CountDownLatch latch =
+            new java.util.concurrent.CountDownLatch(1);
+        final boolean[] allowed = {false};
+        post(() -> {
+            if (isFinishing() || isDestroyed()) {
+                latch.countDown();
+                return;
+            }
+            new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(detail)
+                .setPositiveButton("Allow", (d, w) -> {
+                    allowed[0] = true;
+                    latch.countDown();
+                })
+                .setNeutralButton("Allow for this session", (d, w) -> {
+                    if (isCommand) allowAllCommands = true;
+                    else allowAllEdits = true;
+                    allowed[0] = true;
+                    latch.countDown();
+                })
+                .setNegativeButton("Deny", (d, w) -> latch.countDown())
+                .setOnCancelListener(d -> latch.countDown())
+                .show();
+        });
+        try {
+            if (!latch.await(5, java.util.concurrent.TimeUnit.MINUTES)) return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+        return allowed[0];
     }
 
     private void stopAgent() {
@@ -698,6 +763,7 @@ public class AgentActivity extends AppCompatActivity implements AgentChatAdapter
         @Override public void onFinished() {
             post(() -> {
                 running = false;
+                planOnly = false;
                 liveText.setLength(0);
                 liveCalls.clear();
                 adapter.submit(snapshotMessages(), false, status, error);

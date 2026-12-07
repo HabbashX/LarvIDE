@@ -48,9 +48,23 @@ public final class AgentTools {
         ".git", ".gradle", ".idea", ".cxx", ".larv", "build", "node_modules",
         "__pycache__", ".dart_tool", ".next", "target", "dist", ".vs"));
 
+    /** Asks the user before a sensitive action. Called on a worker thread. */
+    public interface Approval {
+        String KIND_COMMAND = "command";
+        String KIND_EDIT = "edit";
+
+        /** Blocks until the user decides; true allows the action. */
+        boolean request(String kind, String title, String detail);
+    }
+
     private final File projectRoot;
     private final File undoDir;
     private final CommandRunner commandRunner;
+    private Approval approval;
+
+    public void setApproval(Approval approval) {
+        this.approval = approval;
+    }
 
     public AgentTools(File projectRoot, File undoDir) {
         this(projectRoot, undoDir, null);
@@ -312,6 +326,9 @@ public final class AgentTools {
             return "Error: cannot create folder " + relPath(parent);
         }
         boolean existed = f.isFile();
+        if (!requestEditApproval(f, existed ? readText(f) : "", content)) {
+            return "Error: the user rejected this change.";
+        }
         String undoId = snapshotForUndo(f);
         byte[] data = content.getBytes(StandardCharsets.UTF_8);
         try (FileOutputStream out = new FileOutputStream(f)) {
@@ -381,6 +398,9 @@ public final class AgentTools {
         if (updated.length() > MAX_WRITE_CHARS) {
             return "Error: edited file would be too large (" + updated.length() + " chars)";
         }
+        if (!requestEditApproval(f, oldText, newText)) {
+            return "Error: the user rejected this change.";
+        }
         String undoId = snapshotForUndo(f);
         try (FileOutputStream out = new FileOutputStream(f)) {
             out.write(updated.getBytes(StandardCharsets.UTF_8));
@@ -392,6 +412,21 @@ public final class AgentTools {
         r.addProperty("replacements", replaceAll ? occurrences : 1);
         if (undoId != null) r.addProperty("undoId", undoId);
         return r.toString();
+    }
+
+    /** Shows a compact before/after preview and waits for the user's decision. */
+    private boolean requestEditApproval(File f, String before, String after) {
+        Approval guard = approval;
+        if (guard == null) return true;
+        String detail = "--- " + relPath(f) + "\n\nBefore:\n" + abbreviate(before, 900)
+            + "\n\nAfter:\n" + abbreviate(after, 900);
+        return guard.request(Approval.KIND_EDIT, "Apply change to " + f.getName() + "?",
+            detail);
+    }
+
+    private static String abbreviate(String text, int max) {
+        if (text == null) return "";
+        return text.length() <= max ? text : text.substring(0, max) + "\n…";
     }
 
     /** Whole-file text read with a bounded buffer (no java.nio.file on API 24). */
@@ -483,6 +518,10 @@ public final class AgentTools {
         }
         if (commandRunner == null) {
             return "Error: command execution is not available in this context.";
+        }
+        Approval guard = approval;
+        if (guard != null && !guard.request(Approval.KIND_COMMAND, "Run command?", command)) {
+            return "Error: the user denied this command.";
         }
         File root = projectRoot.getCanonicalFile();
         if (!root.isDirectory()) {

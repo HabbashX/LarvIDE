@@ -50,6 +50,17 @@ public final class AgentEngine {
 
     private volatile AgentClient activeClient;
     private final CommandRunner commandRunner;
+    private AgentTools.Approval approval;
+    /** Plan mode: mutating tools are refused until the user approves the plan. */
+    private volatile boolean readOnly;
+
+    public void setApproval(AgentTools.Approval approval) {
+        this.approval = approval;
+    }
+
+    public void setReadOnly(boolean readOnly) {
+        this.readOnly = readOnly;
+    }
 
     public AgentEngine() {
         this(null);
@@ -227,15 +238,21 @@ public final class AgentEngine {
 
                 AgentTools tools = new AgentTools(new File(session.projectPath),
                     store.undoDir(session.id), commandRunner);
+                tools.setApproval(approval);
                 for (AgentMessage.ToolCall call : assistant.toolCalls) {
                     if (cancelled.get()) break;
                     listener.onStatus(toolStatus(call.name, call.arguments));
                     String result;
-                    try {
-                        result = tools.execute(call.name, call.arguments,
-                            chunk -> listener.onToolOutput(call.id, chunk));
-                    } catch (Exception e) {
-                        result = "Error: " + e.getMessage();
+                    if (readOnly && isMutating(call.name)) {
+                        result = "Error: plan mode is active. No files can be changed and "
+                            + "no commands run until the user approves the plan.";
+                    } else {
+                        try {
+                            result = tools.execute(call.name, call.arguments,
+                                chunk -> listener.onToolOutput(call.id, chunk));
+                        } catch (Exception e) {
+                            result = "Error: " + e.getMessage();
+                        }
                     }
                     boolean isError = result.startsWith("Error:");
                     com.larv.ide.infrastructure.logging.AppLog.i("Agent",
@@ -264,6 +281,13 @@ public final class AgentEngine {
             com.larv.ide.infrastructure.logging.AppLog.i("Agent", "Run finished");
             listener.onFinished();
         }
+    }
+
+    /** Tools that change the project or run code: blocked in plan mode. */
+    static boolean isMutating(String toolName) {
+        return AgentTools.WRITE_FILE.equals(toolName)
+            || AgentTools.EDIT_FILE.equals(toolName)
+            || AgentTools.RUN_COMMAND.equals(toolName);
     }
 
     /** True when the provider stopped because of the output token limit. */
