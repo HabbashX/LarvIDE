@@ -428,6 +428,7 @@ public class FileTreeAdapter extends RecyclerView.Adapter<FileTreeAdapter.FileVi
         if (lower.equals("makefile") || lower.equals("cmakelists.txt")) {
             return R.drawable.ic_shell;
         }
+        if (lower.endsWith(".larvey")) return R.drawable.ic_larvey;
         if (lower.endsWith(".java")) return R.drawable.ic_java;
         if (lower.endsWith(".kt") || lower.endsWith(".kts")) return R.drawable.ic_kotlin;
         if (lower.endsWith(".py") || lower.endsWith(".pyw")) return R.drawable.ic_python;

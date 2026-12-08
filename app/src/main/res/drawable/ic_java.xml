@@ -2,14 +2,37 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="16"
-    android:viewportHeight="16">
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Steam -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#3574F0"
-        android:strokeWidth="1"
-        android:pathData="M8,8 m-6.5,0 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0" />
+        android:pathData="M9.6,8.2 C8.6,7.1 10.6,6.2 9.6,5.1"
+        android:strokeColor="#F89820"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.5" />
     <path
-        android:fillColor="#3574F0"
-        android:pathData="M8.13295 11.5C9.61223 11.5 10.8836 10.6105 11.2075 9.33909H10.2213C9.90229 10.0739 9.11914 10.6057 8.13295 10.6057C6.77936 10.6057 5.80284 9.51796 5.80284 8C5.80284 6.48204 6.77936 5.39434 8.13295 5.39434C9.11914 5.39434 9.90229 5.92611 10.2213 6.66091H11.2075C10.8836 5.3895 9.61223 4.5 8.13295 4.5C6.21859 4.5 4.79248 5.99378 4.79248 8C4.79248 10.0062 6.21859 11.5 8.13295 11.5Z" />
+        android:fillColor="#00000000"
+        android:pathData="M13.2,8.2 C12.2,7.1 14.2,6.2 13.2,5.1"
+        android:strokeColor="#F89820"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.5" />
+
+    <!-- Cup -->
+    <path
+        android:fillColor="#5382A1"
+        android:pathData="M6.5,10.5 H15.8 V15 A4.5,4.5 0 0 1 11.3,19.5 H11 A4.5,4.5 0 0 1 6.5,15 Z" />
+
+    <!-- Handle -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M15.8,11.6 H17 A2.4,2.4 0 0 1 17,16.4 H15.8"
+        android:strokeColor="#5382A1"
+        android:strokeWidth="1.7" />
+
+    <!-- Saucer -->
+    <path
+        android:fillColor="#5382A1"
+        android:pathData="M4.8,20.2 H17.2 A0.9,0.9 0 0 1 17.2,22 H4.8 A0.9,0.9 0 0 1 4.8,20.2 Z" />
 </vector>
