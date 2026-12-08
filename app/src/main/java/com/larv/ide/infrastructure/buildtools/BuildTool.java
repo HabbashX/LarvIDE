@@ -82,10 +82,12 @@ public final class BuildTool {
     }
 
     private static BuildTool tool(String id, String title, String buildFileName, Kind kind,
-                                  List<String> packages, String command,
+                                  List<String> packages, String binary,
                                   SetupConfig.Language... languages) {
-        return new BuildTool(id, title, "Scaffolds " + buildFileName, packages, command,
-            null, null, buildFileName, kind, Arrays.asList(languages));
+        // Scaffolding tools need no post-install command; the binary is used to
+        // verify the install instead. Only withCommand() sets a real command.
+        return new BuildTool(id, title, "Scaffolds " + buildFileName, packages,
+            null, null, binary, buildFileName, kind, Arrays.asList(languages));
     }
 
     private BuildTool withCommand(String command, String flagKey, String verifyBinary) {

@@ -93,6 +93,22 @@ public class BuildToolTest {
     }
 
     @Test
+    public void scaffoldingToolsVerifyABinaryButHaveNoPostInstallCommand() {
+        for (String id : new String[]{"gradle", "maven", "cmake", "make", "uv",
+                "npm", "go", "cargo", "composer", "swift", "dart", "zig"}) {
+            BuildTool tool = BuildTool.byId(id);
+            assertNotNull(id, tool);
+            assertNull(id + " should not run a post-install command", tool.command);
+            assertNotNull(id + " should verify a binary", tool.verifyBinary);
+        }
+        // Only npm-based language servers need a post-install command.
+        BuildTool tsc = BuildTool.byId("tsc");
+        assertEquals("npm install -g typescript", tsc.command);
+        assertEquals("typescript", tsc.flagKey);
+        assertEquals("tsc", tsc.verifyBinary);
+    }
+
+    @Test
     public void unknownIdsReturnNull() {
         assertNull(BuildTool.byId(null));
         assertNull(BuildTool.byId("no-such-tool"));
