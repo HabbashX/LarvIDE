@@ -576,6 +576,18 @@
         android:layout_weight="1" />
 
     <TextView
+        android:id="@+id/statusLsp"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:paddingHorizontal="6dp"
+        android:text="LSP 0"
+        android:textColor="@color/text_secondary"
+        android:textSize="10sp"
+        android:visibility="gone"
+        android:layout_marginEnd="16dp" />
+
+    <TextView
         android:id="@+id/statusEncoding"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

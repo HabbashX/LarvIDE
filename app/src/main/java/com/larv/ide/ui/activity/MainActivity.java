@@ -119,6 +119,7 @@ public class MainActivity extends AppCompatActivity
 
     android.widget.TextView statusText;
     private android.widget.TextView statusPosition;
+    private android.widget.TextView statusLsp;
 
     private View leftResizer;
     View bottomResizer;
@@ -952,6 +953,11 @@ public class MainActivity extends AppCompatActivity
 
         statusText = findViewById(R.id.statusText);
         statusPosition = findViewById(R.id.statusPosition);
+        statusLsp = findViewById(R.id.statusLsp);
+        statusLsp.setOnClickListener(v -> {
+            if (lspManager == null) return;
+            com.larv.ide.ui.dialog.LspStatusDialog.show(this, lspManager, lspPolicyLine());
+        });
 
         fileTreeRecyclerView = findViewById(R.id.fileTreeRecyclerView);
         projectSearchBar = findViewById(R.id.projectSearchBar);
@@ -1060,7 +1066,37 @@ public class MainActivity extends AppCompatActivity
                 statusText.setText(capitalize(lang) + " language server failed: "
                     + (detail == null ? "not installed?" : detail));
             }
+            updateLspChip();
         }));
+    }
+
+    /** Small "LSP n" indicator in the status bar; tap for the full panel. */
+    private void updateLspChip() {
+        if (statusLsp == null || lspManager == null) return;
+        int running = 0;
+        int ready = 0;
+        for (com.larv.ide.infrastructure.analysis.LanguageServerManager.Status status
+                : lspManager.statuses()) {
+            if (status.running) running++;
+            if (status.ready) ready++;
+        }
+        statusLsp.setVisibility(running > 0 ? View.VISIBLE : View.GONE);
+        statusLsp.setText(running == ready ? "LSP " + running : "LSP " + ready + "/" + running);
+        statusLsp.setTextColor(ContextCompat.getColor(this,
+            running > ready ? R.color.warning : R.color.text_secondary));
+    }
+
+    /** One line describing the project's LSP policy, shown in the status dialog. */
+    private String lspPolicyLine() {
+        if (currentProject == null) return "No project open";
+        com.larv.ide.infrastructure.projectconfig.ProjectConfig config =
+            com.larv.ide.infrastructure.projectconfig.ProjectConfigStore.load(
+                currentProject.getRootDir());
+        String pinned = config.lsp.servers.isEmpty()
+            ? "none pinned" : "pinned: " + String.join(", ", config.lsp.servers);
+        return "Project limit: " + config.effectiveMaxServers()
+            + (config.effectiveMaxServers() == 1 ? " server" : " servers")
+            + " · " + pinned;
     }
 
     private static String capitalize(String value) {
@@ -1321,7 +1357,10 @@ public class MainActivity extends AppCompatActivity
             sessionManager.saveProjectNow(currentProject);
         }
         currentProject = null;
-        if (lspManager != null) lspManager.stopAll();
+        if (lspManager != null) {
+            lspManager.stopAll();
+            updateLspChip();
+        }
         lspDiagnostics.clear();
         lspDiagnosticsByFile.clear();
         sessionManager.reset();
@@ -1408,6 +1447,7 @@ public class MainActivity extends AppCompatActivity
             projectConfig.effectiveMaxServers());
         String lang = lspLangFor(currentEditorFile);
         lspManager.sync(lang);
+        updateLspChip();
         if (lang == null || !lspManager.isProjectEnabled(lang)) return;
         OpenFile open = findOpenFile(currentEditorFile);
         if (open != null) lspManager.open(lang, currentEditorFile, open.getContent());

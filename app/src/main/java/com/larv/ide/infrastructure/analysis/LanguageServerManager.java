@@ -168,6 +168,56 @@ public final class LanguageServerManager {
         return isEnabled(prefs, lang);
     }
 
+    /** Read-only snapshot of one language server for the status panel. */
+    public static final class Status {
+        public final String lang;
+        public final String title;
+        public final String command;
+        public final boolean running;
+        public final boolean ready;
+
+        Status(String lang, String title, String command, boolean running,
+               boolean ready) {
+            this.lang = lang;
+            this.title = title;
+            this.command = command;
+            this.running = running;
+            this.ready = ready;
+        }
+
+        public String stateLabel() {
+            if (ready) return "Ready";
+            if (running) return "Starting";
+            return "Stopped";
+        }
+    }
+
+    /** Every server the manager knows about, running or not, sorted by title. */
+    public List<Status> statuses() {
+        List<Status> out = new ArrayList<>();
+        List<String> langs;
+        synchronized (servers) {
+            langs = new ArrayList<>(servers.keySet());
+        }
+        for (String lang : langs) {
+            Server server = servers.get(lang);
+            if (server == null) continue;
+            LspProvider provider = LspProvider.byId(lang);
+            out.add(new Status(lang,
+                provider == null ? lang : provider.title,
+                prefs == null ? "" : commandFor(prefs, lang),
+                server.running, server.ready));
+        }
+        out.sort((a, b) -> a.title.compareToIgnoreCase(b.title));
+        return out;
+    }
+
+    /** Stops a server and starts it again on the next sync. */
+    public void restart(String lang) {
+        stop(lang);
+        sync(lang);
+    }
+
     /** Number of servers currently running (or starting). */
     private int runningCount() {
         int count = 0;
