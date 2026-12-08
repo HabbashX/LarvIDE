@@ -610,15 +610,15 @@
 
                         <com.larv.ide.ui.view.LarvMascotView
                             android:id="@+id/welcomeMascot"
-                            android:layout_width="168dp"
-                            android:layout_height="168dp" />
+                            android:layout_width="160dp"
+                            android:layout_height="160dp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
+                            android:layout_marginTop="4dp"
                             android:gravity="center"
-                            android:letterSpacing="0.02"
+                            android:letterSpacing="0.01"
                             android:text="@string/app_name"
                             android:textColor="@color/text_primary"
                             android:textSize="30sp"
@@ -627,26 +627,26 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
+                            android:layout_marginTop="8dp"
                             android:gravity="center"
                             android:text="A real Linux dev environment, on Android."
                             android:textColor="@color/agent_accent"
-                            android:textSize="12sp" />
+                            android:textSize="14sp" />
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:gravity="center"
-                            android:lineSpacingExtra="3dp"
-                            android:text="Write, run and debug Java, C/C++, Python, Node.js, Rust and more on your phone. Larv Code pairs a Monaco editor and a real terminal with an embedded Linux environment - no PC and no external app required."
+                            android:lineSpacingExtra="4dp"
+                            android:text="Write, run and debug Java, C/C++, Python, Node.js, Rust and more on your phone. Larv Code pairs a Monaco editor and a real terminal with an embedded Linux environment, no PC and no external app required."
                             android:textColor="@color/text_secondary"
-                            android:textSize="12sp" />
+                            android:textSize="14sp" />
 
                         <HorizontalScrollView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
+                            android:layout_marginTop="16dp"
                             android:scrollbars="none">
 
                             <LinearLayout
@@ -657,40 +657,40 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:paddingStart="10dp"
-                                    android:paddingEnd="10dp"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
                                     android:paddingTop="4dp"
                                     android:paddingBottom="4dp"
                                     android:background="@drawable/bg_welcome_chip"
                                     android:text="Real terminal"
                                     android:textColor="@color/text_secondary"
-                                    android:textSize="10sp" />
+                                    android:textSize="12sp" />
 
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginStart="6dp"
-                                    android:paddingStart="10dp"
-                                    android:paddingEnd="10dp"
+                                    android:layout_marginStart="8dp"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
                                     android:paddingTop="4dp"
                                     android:paddingBottom="4dp"
                                     android:background="@drawable/bg_welcome_chip"
-                                    android:text="Java آ· C/C++ آ· Python آ· Node"
+                                    android:text="Java, C/C++, Python, Node"
                                     android:textColor="@color/text_secondary"
-                                    android:textSize="10sp" />
+                                    android:textSize="12sp" />
 
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginStart="6dp"
-                                    android:paddingStart="10dp"
-                                    android:paddingEnd="10dp"
+                                    android:layout_marginStart="8dp"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
                                     android:paddingTop="4dp"
                                     android:paddingBottom="4dp"
                                     android:background="@drawable/bg_welcome_chip"
                                     android:text="100% on-device"
                                     android:textColor="@color/text_secondary"
-                                    android:textSize="10sp" />
+                                    android:textSize="12sp" />
                             </LinearLayout>
                         </HorizontalScrollView>
 
@@ -698,10 +698,10 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="20dp"
+                            android:layout_marginTop="24dp"
                             android:orientation="vertical"
                             android:padding="16dp"
-                            android:background="@drawable/bg_welcome_requirement">
+                            android:background="@drawable/bg_welcome_card">
 
                             <LinearLayout
                                 android:layout_width="match_parent"
@@ -709,49 +709,85 @@
                                 android:orientation="horizontal"
                                 android:gravity="center_vertical">
 
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="&#9679;"
-                                    android:textColor="@color/warning"
-                                    android:textSize="11sp" />
+                                <FrameLayout
+                                    android:layout_width="40dp"
+                                    android:layout_height="40dp"
+                                    android:background="@drawable/bg_welcome_icon">
 
-                                <TextView
-                                    android:layout_width="wrap_content"
+                                    <ImageView
+                                        android:layout_width="22dp"
+                                        android:layout_height="22dp"
+                                        android:layout_gravity="center"
+                                        android:contentDescription="Linux terminal"
+                                        android:src="@drawable/ic_welcome_terminal" />
+                                </FrameLayout>
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginStart="8dp"
-                                    android:text="Linux environment required"
-                                    android:textColor="@color/text_primary"
-                                    android:textSize="13sp"
-                                    android:textStyle="bold" />
+                                    android:layout_marginStart="12dp"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="Set up Linux"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="18sp" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:text="Required, one time"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="12sp" />
+                                </LinearLayout>
                             </LinearLayout>
 
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp"
-                                android:lineSpacingExtra="3dp"
-                                android:text="Larv Code cannot open without the Termux bootstrap. It is not optional - every compiler, runtime and the terminal run inside it. One-time download of about 100-150 MB (Wi-Fi recommended)."
+                                android:layout_marginTop="16dp"
+                                android:lineSpacingExtra="4dp"
+                                android:text="The terminal, compilers and package manager run inside a Linux environment. Larv Code downloads it once, about 120 MB, best on Wi-Fi."
                                 android:textColor="@color/text_secondary"
-                                android:textSize="11sp" />
+                                android:textSize="14sp" />
 
-                            <TextView
-                                android:id="@+id/welcomeInstallStatus"
+                            <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Checkingâ€¦"
-                                android:textColor="@color/warning"
-                                android:textSize="11sp"
-                                android:textStyle="bold" />
+                                android:layout_marginTop="16dp"
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical">
+
+                                <View
+                                    android:id="@+id/welcomeStatusDot"
+                                    android:layout_width="8dp"
+                                    android:layout_height="8dp"
+                                    android:background="@drawable/bg_status_dot" />
+
+                                <TextView
+                                    android:id="@+id/welcomeInstallStatus"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="8dp"
+                                    android:layout_weight="1"
+                                    android:text="Checking..."
+                                    android:textColor="@color/warning"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
 
                             <ProgressBar
                                 android:id="@+id/welcomeInstallProgress"
                                 style="?android:attr/progressBarStyleHorizontal"
                                 android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
+                                android:layout_height="4dp"
+                                android:layout_marginTop="12dp"
                                 android:max="100"
+                                android:progressBackgroundTint="#313131"
                                 android:progressTint="@color/agent_accent"
                                 android:visibility="gone" />
 
@@ -759,42 +795,57 @@
                                 android:id="@+id/btnWelcomeInstall"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
+                                android:layout_marginTop="16dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:minHeight="44dp"
                                 android:text="Download Linux environment"
                                 android:textAllCaps="false"
-                                android:textSize="12sp"
+                                android:textSize="14sp"
                                 app:backgroundTint="@color/agent_accent"
-                                app:cornerRadius="8dp" />
+                                app:cornerRadius="12dp" />
                         </LinearLayout>
 
                         <!-- Hidden until the Linux environment is installed:
                              no project can open before the runtime exists. -->
                         <LinearLayout
                             android:id="@+id/welcomeActions"
-                            android:layout_width="wrap_content"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="22dp"
+                            android:layout_marginTop="24dp"
                             android:orientation="horizontal"
                             android:gravity="center"
                             android:visibility="gone">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnWelcomeNewProject"
-                                android:layout_width="wrap_content"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:paddingHorizontal="20dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:minHeight="44dp"
                                 android:text="@string/new_project"
-                                android:textAllCaps="false" />
+                                android:textAllCaps="false"
+                                android:textSize="14sp"
+                                app:backgroundTint="@color/agent_accent"
+                                app:cornerRadius="12dp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnWelcomeOpenProject"
                                 style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="wrap_content"
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="12dp"
-                                android:paddingHorizontal="20dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:minHeight="44dp"
                                 android:text="@string/open_project"
-                                android:textAllCaps="false" />
+                                android:textAllCaps="false"
+                                android:textSize="14sp"
+                                app:cornerRadius="12dp"
+                                app:strokeColor="#313131" />
                         </LinearLayout>
                     </LinearLayout>
                 </ScrollView>

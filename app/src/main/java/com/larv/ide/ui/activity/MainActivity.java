@@ -103,6 +103,7 @@ public class MainActivity extends AppCompatActivity
     private android.widget.ProgressBar welcomeInstallProgress;
     private com.google.android.material.button.MaterialButton btnWelcomeInstall;
     private View welcomeActions;
+    private View welcomeStatusDot;
     TabLayout tabLayout;
     private ImageButton newTabButton;
     private ImageButton btnSplitEditor;
@@ -468,6 +469,7 @@ public class MainActivity extends AppCompatActivity
         if (ready) {
             welcomeInstallStatus.setText("Installed · ready");
             welcomeInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.success));
+            tintStatusDot(R.color.success);
             btnWelcomeInstall.setVisibility(View.GONE);
             welcomeInstallProgress.setVisibility(View.GONE);
             // Only now may the user start working: the runtime is mandatory.
@@ -475,17 +477,27 @@ public class MainActivity extends AppCompatActivity
         } else if (!arm64) {
             welcomeInstallStatus.setText("Not supported on this device (arm64 required)");
             welcomeInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.error));
+            tintStatusDot(R.color.error);
             btnWelcomeInstall.setVisibility(View.GONE);
             welcomeInstallProgress.setVisibility(View.GONE);
             welcomeActions.setVisibility(View.GONE);
         } else {
             welcomeInstallStatus.setText("Not installed · required");
             welcomeInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.warning));
+            tintStatusDot(R.color.warning);
             btnWelcomeInstall.setVisibility(View.VISIBLE);
             btnWelcomeInstall.setEnabled(true);
             btnWelcomeInstall.setText("Download Linux environment");
             welcomeActions.setVisibility(View.GONE);
         }
+    }
+
+    /** Colors the small status dot next to the Linux environment state. */
+    private void tintStatusDot(int colorRes) {
+        if (welcomeStatusDot == null) return;
+        welcomeStatusDot.setBackgroundTintList(
+            android.content.res.ColorStateList.valueOf(
+                ContextCompat.getColor(this, colorRes)));
     }
 
     @Override
@@ -880,6 +892,7 @@ public class MainActivity extends AppCompatActivity
         welcomeView = findViewById(R.id.welcomeView);
         welcomeInstallStatus = findViewById(R.id.welcomeInstallStatus);
         welcomeInstallProgress = findViewById(R.id.welcomeInstallProgress);
+        welcomeStatusDot = findViewById(R.id.welcomeStatusDot);
         btnWelcomeInstall = findViewById(R.id.btnWelcomeInstall);
         welcomeActions = findViewById(R.id.welcomeActions);
         btnWelcomeInstall.setOnClickListener(v -> startEmbeddedInstall(
