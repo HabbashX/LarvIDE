@@ -142,6 +142,7 @@ public class EditorFragment extends Fragment {
                     pendingSettingsJs = null;
                     view.post(() -> view.evaluateJavascript(pending, null));
                 }
+                pushSnippets();
                 if (listener != null) {
                     listener.onEditorReady();
                 }
@@ -257,6 +258,18 @@ public class EditorFragment extends Fragment {
     /** Managed files (larv_config) are view-only in the editor. */
     public void setReadOnly(boolean readOnly) {
         postJs("window.setReadOnly(" + readOnly + ");");
+    }
+
+    /** Sends the live-template catalog once the page is ready. */
+    private void pushSnippets() {
+        if (getContext() == null) return;
+        boolean enabled = requireContext()
+            .getSharedPreferences("larv_ide", Context.MODE_PRIVATE)
+            .getBoolean("snippetsEnabled", true);
+        String json = enabled
+            ? GSON.toJson(com.larv.ide.infrastructure.editor.SnippetCatalog.all())
+            : "[]";
+        postJs("window.registerSnippets(" + json + ");");
     }
 
     @Override

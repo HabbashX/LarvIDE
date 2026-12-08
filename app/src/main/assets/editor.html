@@ -225,6 +225,7 @@
         let currentContent = '';
         let debounceTimer = null;
         let completionProvider = null;
+        let snippetProvider = null;
 
         // Initialize editor
         require(['vs/editor/editor.main'], function() {
@@ -833,6 +834,46 @@
                 renderIndentGuides: settings.indentGuides !== false,
                 renderLineHighlight: settings.highlightLine === false ? 'none' : 'gutter',
                 fontFamily: FONT_STACKS[settings.fontFamily] || FONT_STACKS.jetbrains
+            });
+        };
+
+        // Live templates: one provider for every language, filtered by the
+        // model's language id. Bodies use ${1} tab stops (InsertAsSnippet).
+        window.registerSnippets = function(snippets) {
+            snippets = snippets || [];
+            if (snippetProvider) {
+                snippetProvider.dispose();
+                snippetProvider = null;
+            }
+            if (!snippets.length) return;
+            snippetProvider = monaco.languages.registerCompletionItemProvider('*', {
+                provideCompletionItems: function(model, position) {
+                    const word = model.getWordUntilPosition(position);
+                    const range = {
+                        startLineNumber: position.lineNumber,
+                        endLineNumber: position.lineNumber,
+                        startColumn: word.startColumn,
+                        endColumn: word.endColumn
+                    };
+                    const language = model.getLanguageId();
+                    const suggestions = [];
+                    for (let i = 0; i < snippets.length; i++) {
+                        const s = snippets[i];
+                        if (s.language && s.language !== language) continue;
+                        suggestions.push({
+                            label: s.trigger,
+                            kind: monaco.languages.CompletionItemKind.Snippet,
+                            documentation: s.description,
+                            insertText: s.body,
+                            insertTextRules:
+                                monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+                            range: range,
+                            // Snippets rank above plain word suggestions.
+                            sortText: '0' + s.trigger
+                        });
+                    }
+                    return { suggestions: suggestions };
+                }
             });
         };
 

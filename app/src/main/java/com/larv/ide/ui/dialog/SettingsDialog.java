@@ -814,6 +814,11 @@ public class SettingsDialog {
                         checked)
                     .apply()));
         pane.addView(toggle(activity, accent,
+                "Live templates (sout, psvm, def, ifmain…)",
+                prefs.getBoolean("snippetsEnabled", true),
+                (b, checked) -> prefs.edit()
+                    .putBoolean("snippetsEnabled", checked).apply()));
+        pane.addView(toggle(activity, accent,
                 "Hide system navigation buttons (full screen)",
                 prefs.getBoolean(com.larv.ide.ui.ImmersiveMode.PREF_HIDE_NAV, true),
                 (b, checked) -> {
