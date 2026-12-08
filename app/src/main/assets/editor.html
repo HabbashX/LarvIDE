@@ -57,6 +57,126 @@
         .monaco-editor .lines-content {
             background: #191A1C !important;
         }
+
+        /* ---- IntelliJ-style completion popup ---------------------------- */
+        .monaco-editor .suggest-widget {
+            background: #2B2D30 !important;
+            border: 1px solid #43454A !important;
+            border-radius: 4px !important;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .45) !important;
+            color: #DFE1E5 !important;
+        }
+        .monaco-editor .suggest-widget > .tree,
+        .monaco-editor .suggest-widget .monaco-list,
+        .monaco-editor .suggest-widget .monaco-list-rows {
+            background: #2B2D30 !important;
+        }
+        .monaco-editor .suggest-widget .monaco-list .monaco-list-row {
+            padding: 0 8px !important;
+            border-radius: 0 !important;
+            line-height: 20px !important;
+        }
+        .monaco-editor .suggest-widget .monaco-list .monaco-list-row:hover:not(.focused) {
+            background: #313438 !important;
+        }
+        .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused {
+            background: #2E436E !important;
+            color: #FFFFFF !important;
+            outline: none !important;
+        }
+        .monaco-editor .suggest-widget .monaco-list:focus .monaco-list-row.focused {
+            outline: none !important;
+        }
+        .monaco-editor .suggest-widget .monaco-list .monaco-list-row .contents .label-name {
+            color: inherit !important;
+        }
+        .monaco-editor .suggest-widget .monaco-list .monaco-list-row .contents .label-description {
+            color: #7F848E !important;
+            font-size: 11px !important;
+            padding-left: 12px !important;
+        }
+        .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused .contents .label-description {
+            color: #B9C4D8 !important;
+        }
+        .monaco-editor .suggest-widget .monaco-highlighted-label .highlight {
+            color: inherit !important;
+            font-weight: 700 !important;
+        }
+        .monaco-editor .suggest-widget .monaco-list .monaco-list-row .icon::before,
+        .monaco-editor .suggest-widget .monaco-list .monaco-list-row .suggest-icon::before {
+            font-size: 13px !important;
+        }
+        /* Type colors, following IntelliJ's category colors. */
+        .monaco-editor .suggest-widget .codicon-symbol-method::before,
+        .monaco-editor .suggest-widget .codicon-symbol-function::before,
+        .monaco-editor .suggest-widget .codicon-symbol-constructor::before,
+        .monaco-editor .suggest-widget .codicon-symbol-operator::before {
+            color: #B180D7 !important;
+        }
+        .monaco-editor .suggest-widget .codicon-symbol-class::before,
+        .monaco-editor .suggest-widget .codicon-symbol-interface::before,
+        .monaco-editor .suggest-widget .codicon-symbol-enum::before,
+        .monaco-editor .suggest-widget .codicon-symbol-struct::before,
+        .monaco-editor .suggest-widget .codicon-symbol-enum-member::before {
+            color: #73BD79 !important;
+        }
+        .monaco-editor .suggest-widget .codicon-symbol-field::before,
+        .monaco-editor .suggest-widget .codicon-symbol-variable::before,
+        .monaco-editor .suggest-widget .codicon-symbol-constant::before,
+        .monaco-editor .suggest-widget .codicon-symbol-property::before {
+            color: #56A8F5 !important;
+        }
+        .monaco-editor .suggest-widget .codicon-symbol-keyword::before,
+        .monaco-editor .suggest-widget .codicon-symbol-snippet::before,
+        .monaco-editor .suggest-widget .codicon-symbol-text::before {
+            color: #F2C55C !important;
+        }
+        .monaco-editor .suggest-widget .codicon-symbol-module::before,
+        .monaco-editor .suggest-widget .codicon-symbol-package::before,
+        .monaco-editor .suggest-widget .codicon-symbol-namespace::before {
+            color: #E8BF6A !important;
+        }
+        .monaco-editor .suggest-widget .monaco-sash {
+            background: #43454A !important;
+        }
+        .monaco-editor .suggest-widget .message {
+            color: #7F848E !important;
+            font-size: 11px !important;
+        }
+        /* Documentation panel on the side of the list. */
+        .monaco-editor .suggest-details {
+            background: #1E1F22 !important;
+            border: 1px solid #43454A !important;
+            border-radius: 4px !important;
+            color: #BCBEC4 !important;
+        }
+        .monaco-editor .suggest-details .header {
+            color: #DFE1E5 !important;
+            border-bottom: 1px solid #313335 !important;
+        }
+        .monaco-editor .suggest-details .docs {
+            color: #BCBEC4 !important;
+        }
+        .monaco-editor .suggest-details code,
+        .monaco-editor .suggest-details .monaco-tokenized-source {
+            background: #26282C !important;
+            border-radius: 2px !important;
+        }
+        /* Parameter hints and hover: same flat IntelliJ surface. */
+        .monaco-editor .parameter-hints-widget {
+            background: #2B2D30 !important;
+            border: 1px solid #43454A !important;
+            border-radius: 4px !important;
+            color: #DFE1E5 !important;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .4) !important;
+        }
+        .monaco-editor .monaco-hover {
+            background: #2B2D30 !important;
+            border: 1px solid #43454A !important;
+            border-radius: 4px !important;
+            color: #BCBEC4 !important;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .4) !important;
+        }
     </style>
 </head>
 <body>
@@ -182,10 +302,11 @@
                     'editorBracketMatch.background': '#43454A',
                     'editorWidget.background': '#27282B',
                     'editorWidget.border': '#43454A',
-                    'editorSuggestWidget.background': '#27282B',
+                    'editorSuggestWidget.background': '#2B2D30',
                     'editorSuggestWidget.border': '#43454A',
-                    'editorSuggestWidget.selectedBackground': '#2B2D30',
-                    'editorSuggestWidget.foreground': '#BCBEC4',
+                    'editorSuggestWidget.selectedBackground': '#2E436E',
+                    'editorSuggestWidget.foreground': '#DFE1E5',
+                    'editorSuggestWidget.highlightForeground': '#56A8F5',
                     'editorHoverWidget.background': '#27282B',
                     'editorHoverWidget.border': '#43454A',
                     'scrollbarSlider.background': '#FFFFFF26',
