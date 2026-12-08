@@ -100,6 +100,10 @@ public final class LanguageServerManager {
     private StatusCallback statusCallback;
     private SharedPreferences prefs;
     private String rootPath;
+    /** Per project allowlist from larv_config/config.larvey, null when absent. */
+    private java.util.Set<String> projectServers;
+    /** Per project cap of concurrently running servers, 0 means unlimited. */
+    private int maxServers;
 
     public LanguageServerManager(Context context, EmbeddedLinuxBackend backend) {
         this.context = context.getApplicationContext();
@@ -146,23 +150,66 @@ public final class LanguageServerManager {
         return -1;
     }
 
+    /**
+     * Applies the project's LSP policy. With a project config the allowlist
+     * wins over the global Settings toggles, so one project never runs more
+     * servers than it declared (critical on low-end devices).
+     */
+    public void setProjectPolicy(java.util.Collection<String> servers, int maxServers) {
+        this.projectServers = servers == null ? null
+            : new java.util.HashSet<>(servers);
+        this.maxServers = Math.max(0, maxServers);
+    }
+
+    /** Effective enablement: project allowlist first, then global settings. */
+    public boolean isProjectEnabled(String lang) {
+        if (lang == null) return false;
+        if (projectServers != null) return projectServers.contains(lang);
+        return isEnabled(prefs, lang);
+    }
+
+    /** Number of servers currently running (or starting). */
+    private int runningCount() {
+        int count = 0;
+        for (Server server : servers.values()) {
+            if (server.running) count++;
+        }
+        return count;
+    }
+
     /** Stop servers whose language was disabled, start newly enabled ones. */
     public void sync() {
+        sync(null);
+    }
+
+    /**
+     * Same as {@link #sync()} but starts {@code preferredLang} first, so the
+     * server for the file the user is looking at wins a limited slot.
+     */
+    public void sync(String preferredLang) {
         if (prefs == null || rootPath == null) return;
+        java.util.List<String> ordered = new java.util.ArrayList<>();
+        if (preferredLang != null && indexOf(preferredLang) >= 0) ordered.add(preferredLang);
         for (String lang : LANGS) {
-            boolean enabled = isEnabled(prefs, lang);
+            if (!lang.equals(preferredLang)) ordered.add(lang);
+        }
+        for (String lang : ordered) {
+            boolean enabled = isProjectEnabled(lang);
             Server server = servers.get(lang);
             if (!enabled) {
                 if (server != null) {
                     stop(lang);
                 }
             } else if (server == null || !server.running) {
+                if (maxServers > 0 && runningCount() >= maxServers) continue;
                 start(lang);
             }
         }
     }
 
     private void start(String lang) {
+        if (!isProjectEnabled(lang)) return;
+        if (maxServers > 0 && runningCount() >= maxServers) return;
         final Server server = new Server(lang);
         servers.put(lang, server);
         notifyStatus(server, STATE_STARTING, "Launching " + lang + " language server");

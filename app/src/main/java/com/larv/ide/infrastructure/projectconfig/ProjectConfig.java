@@ -25,6 +25,17 @@ public final class ProjectConfig {
     public Lsp lsp = new Lsp();
     public Run run = new Run();
 
+    /** Language ids accepted by the editor and the agent tool. */
+    public static final java.util.Set<String> KNOWN_LANGUAGES =
+        new java.util.LinkedHashSet<>(java.util.Arrays.asList(
+            "", "java", "kotlin", "python", "javascript", "typescript", "cpp", "c",
+            "html", "css", "sql", "go", "rust", "php", "ruby", "lua", "shell",
+            "swift", "dart"));
+
+    public static final java.util.Set<String> KNOWN_BUILD_TOOLS =
+        new java.util.LinkedHashSet<>(java.util.Arrays.asList(
+            "none", "gradle", "maven", "make", "cmake", "npm", "cargo"));
+
     public static final class Build {
         /** gradle, maven, make, cmake, npm, cargo or none. */
         public String tool = "none";

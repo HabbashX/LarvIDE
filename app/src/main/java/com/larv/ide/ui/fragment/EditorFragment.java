@@ -254,6 +254,11 @@ public class EditorFragment extends Fragment {
         postJs("window.setCursorPositions(" + positionsJson + ");");
     }
 
+    /** Managed files (larv_config) are view-only in the editor. */
+    public void setReadOnly(boolean readOnly) {
+        postJs("window.setReadOnly(" + readOnly + ");");
+    }
+
     @Override
     public void onResume() {
         super.onResume();

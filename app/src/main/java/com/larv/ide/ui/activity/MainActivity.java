@@ -104,6 +104,7 @@ public class MainActivity extends AppCompatActivity
     private com.google.android.material.button.MaterialButton btnWelcomeInstall;
     private View welcomeActions;
     private View welcomeStatusDot;
+    private com.google.android.material.button.MaterialButton btnEditConfig;
     TabLayout tabLayout;
     private ImageButton newTabButton;
     private ImageButton btnSplitEditor;
@@ -490,6 +491,36 @@ public class MainActivity extends AppCompatActivity
             btnWelcomeInstall.setText("Download Linux environment");
             welcomeActions.setVisibility(View.GONE);
         }
+    }
+
+    /**
+     * larv_config files open read-only in the editor; the only way to change
+     * them is the configuration dialog behind the Edit configuration button.
+     */
+    void applyConfigFileMode(String path) {
+        boolean managed = path != null && !path.isEmpty()
+            && com.larv.ide.infrastructure.projectconfig.ProjectConfigStore
+                .isConfigFile(new File(path));
+        if (editorFragment != null) editorFragment.setReadOnly(managed);
+        if (btnEditConfig != null) {
+            btnEditConfig.setVisibility(managed ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void editProjectConfiguration() {
+        if (currentProject == null) return;
+        File root = currentProject.getRootDir();
+        com.larv.ide.ui.dialog.ProjectConfigDialog.show(this, root, () -> {
+            syncLanguageServers();
+            // Refresh the read-only view when the config file is open.
+            String path = currentEditorFile;
+            if (path != null && !path.isEmpty()
+                && com.larv.ide.infrastructure.projectconfig.ProjectConfigStore
+                    .isConfigFile(new File(path))) {
+                projectManager.invalidateFileCache(path);
+                openFileInEditor(new File(path));
+            }
+        });
     }
 
     /** Colors the small status dot next to the Linux environment state. */
@@ -894,6 +925,8 @@ public class MainActivity extends AppCompatActivity
         welcomeInstallProgress = findViewById(R.id.welcomeInstallProgress);
         welcomeStatusDot = findViewById(R.id.welcomeStatusDot);
         btnWelcomeInstall = findViewById(R.id.btnWelcomeInstall);
+        btnEditConfig = findViewById(R.id.btnEditConfig);
+        btnEditConfig.setOnClickListener(v -> editProjectConfiguration());
         welcomeActions = findViewById(R.id.welcomeActions);
         btnWelcomeInstall.setOnClickListener(v -> startEmbeddedInstall(
             welcomeInstallProgress, welcomeInstallStatus, btnWelcomeInstall, null));
@@ -1357,11 +1390,17 @@ public class MainActivity extends AppCompatActivity
             lspManager.stopAll();
             return;
         }
-        lspManager.configure(prefs, currentProject.getRootDir().getAbsolutePath());
-        lspManager.sync();
+        File lspRoot = currentProject.getRootDir();
+        lspManager.configure(prefs, lspRoot.getAbsolutePath());
+        // The project's own config decides which servers may run: running
+        // several on one project ruins performance on low-end devices.
+        com.larv.ide.infrastructure.projectconfig.ProjectConfig projectConfig =
+            com.larv.ide.infrastructure.projectconfig.ProjectConfigStore.load(lspRoot);
+        lspManager.setProjectPolicy(projectConfig.lsp.servers,
+            projectConfig.effectiveMaxServers());
         String lang = lspLangFor(currentEditorFile);
-        if (lang == null || !com.larv.ide.infrastructure.analysis.LanguageServerManager
-            .isEnabled(prefs, lang)) return;
+        lspManager.sync(lang);
+        if (lang == null || !lspManager.isProjectEnabled(lang)) return;
         OpenFile open = findOpenFile(currentEditorFile);
         if (open != null) lspManager.open(lang, currentEditorFile, open.getContent());
     }

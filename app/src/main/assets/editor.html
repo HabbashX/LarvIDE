@@ -836,6 +836,17 @@
             });
         };
 
+        // Managed files (project configuration) are shown read-only: they are
+        // edited through the configuration dialog, never with the keyboard.
+        window.setReadOnly = function(readOnly) {
+            if (editor) {
+                editor.updateOptions({
+                    readOnly: !!readOnly,
+                    domReadOnly: !!readOnly
+                });
+            }
+        };
+
         window.setEditorTheme = function(themeId) {
             if (editor && themeId) {
                 monaco.editor.setTheme(themeId);

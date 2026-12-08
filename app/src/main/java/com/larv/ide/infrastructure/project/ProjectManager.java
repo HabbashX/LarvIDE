@@ -333,6 +333,9 @@ public class ProjectManager {
             "Opened " + project.getName() + " at " + project.getPath());
         executor.execute(() -> {
             currentProject = project;
+            // Load (and if needed recreate) larv_config before the UI syncs LSP.
+            com.larv.ide.infrastructure.projectconfig.ProjectConfigStore
+                .load(project.getRootDir());
             List<FileNode> rootNodes = buildFileTree(project.getRootDir());
             if (listener != null) {
                 listener.onProjectOpened(project);
@@ -517,7 +520,21 @@ public class ProjectManager {
         });
     }
 
+    /** larv_config is managed by the configuration editor, not the file tree. */
+    private boolean refuseProtected(File file, OnFileOperationCallback callback) {
+        File root = currentProject == null ? null : currentProject.getRootDir();
+        if (!com.larv.ide.infrastructure.projectconfig.ProjectConfigStore
+            .isProtectedPath(root, file)) {
+            return false;
+        }
+        if (callback != null) {
+            callback.onError("larv_config is managed by the configuration editor");
+        }
+        return true;
+    }
+
     public void deleteFile(File file, OnFileOperationCallback callback) {
+        if (refuseProtected(file, callback)) return;
         executor.execute(() -> {
             try {
                 if (file.isDirectory()) {
@@ -549,6 +566,7 @@ public class ProjectManager {
     }
 
     public void renameFile(File file, String newName, OnFileOperationCallback callback) {
+        if (refuseProtected(file, callback)) return;
         executor.execute(() -> {
             // Rename to exactly what the user typed — never force an extension.
             final String finalName = newName;
@@ -569,6 +587,15 @@ public class ProjectManager {
     }
 
     public void moveFile(File source, File targetDir, OnFileOperationCallback callback) {
+        if (refuseProtected(source, callback)) return;
+        File root = currentProject == null ? null : currentProject.getRootDir();
+        if (com.larv.ide.infrastructure.projectconfig.ProjectConfigStore
+            .isProtectedPath(root, targetDir)) {
+            if (callback != null) {
+                callback.onError("larv_config is managed by the configuration editor");
+            }
+            return;
+        }
         executor.execute(() -> {
             try {
                 if (source == null || !source.exists()) {

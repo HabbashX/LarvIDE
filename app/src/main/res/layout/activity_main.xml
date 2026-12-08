@@ -392,6 +392,26 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintEnd_toEndOf="parent" />
 
+                <!-- Only for larv_config files: the editor is read-only, this
+                     opens the configuration dialog. -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnEditConfig"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginEnd="12dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="34dp"
+                    android:text="Edit configuration"
+                    android:textAllCaps="false"
+                    android:textSize="12sp"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/agent_accent"
+                    app:cornerRadius="17dp"
+                    app:layout_constraintTop_toBottomOf="@id/tabLayout"
+                    app:layout_constraintEnd_toEndOf="parent" />
+
                 <!-- No Editor Placeholder -->
                 <TextView
                     android:id="@+id/noEditorPlaceholder"

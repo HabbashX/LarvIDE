@@ -115,6 +115,60 @@ public class AgentToolsTest {
     }
 
     @Test
+    public void configureProjectOnlyChangesKnownFields() throws Exception {
+        File root = tmp.newFolder("project");
+        Files.write(new File(root, "Main.java").toPath(),
+            "class Main {}".getBytes(StandardCharsets.UTF_8));
+        AgentTools tools = tools(root, null);
+
+        String result = tools.execute(AgentTools.CONFIGURE_PROJECT,
+            "{\"author\":\"Larv\",\"max_servers\":2,\"run_args\":[\"-Xmx256m\"]}");
+        assertFalse(result, result.startsWith("Error:"));
+
+        com.larv.ide.infrastructure.projectconfig.ProjectConfig config =
+            com.larv.ide.infrastructure.projectconfig.ProjectConfigStore.load(root);
+        assertEquals("Larv", config.author);
+        assertEquals(2, config.lsp.maxServers);
+        assertEquals("-Xmx256m", config.run.args.get(0));
+        // Untouched fields keep their defaults.
+        assertEquals("java", config.language);
+    }
+
+    @Test
+    public void configureProjectRejectsInvalidValues() throws Exception {
+        File root = tmp.newFolder("project");
+        AgentTools tools = tools(root, null);
+
+        assertTrue(tools.execute(AgentTools.CONFIGURE_PROJECT,
+            "{\"lsp_servers\":[\"definitely-not-a-server\"]}").startsWith("Error:"));
+        assertTrue(tools.execute(AgentTools.CONFIGURE_PROJECT,
+            "{\"max_servers\":9}").startsWith("Error:"));
+        assertTrue(tools.execute(AgentTools.CONFIGURE_PROJECT,
+            "{\"language\":\"klingon\"}").startsWith("Error:"));
+    }
+
+    @Test
+    public void fileToolsCannotTouchTheManagedConfig() throws Exception {
+        File root = tmp.newFolder("project");
+        Files.write(new File(root, "Main.java").toPath(),
+            "class Main {}".getBytes(StandardCharsets.UTF_8));
+        AgentTools tools = tools(root, null);
+        // Create the config through the allowed tool first.
+        assertFalse(tools.execute(AgentTools.CONFIGURE_PROJECT, "{}").startsWith("Error:"));
+
+        String write = tools.execute(AgentTools.WRITE_FILE,
+            "{\"path\":\"larv_config/config.larvey\",\"content\":\"project { }\"}");
+        assertTrue(write.startsWith("Error:"));
+        String edit = tools.execute(AgentTools.EDIT_FILE,
+            "{\"path\":\"larv_config/config.larvey\",\"old_text\":\"a\",\"new_text\":\"b\"}");
+        assertTrue(edit.startsWith("Error:"));
+        // Reading is still allowed.
+        String read = tools.execute(AgentTools.READ_FILE,
+            "{\"path\":\"larv_config/config.larvey\"}");
+        assertFalse(read.startsWith("Error:"));
+    }
+
+    @Test
     public void rejectsPathsOutsideTheProject() throws Exception {
         File root = tmp.newFolder("project");
         AgentTools tools = tools(root, null);

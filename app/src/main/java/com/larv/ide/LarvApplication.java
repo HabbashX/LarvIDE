@@ -13,6 +13,9 @@ public class LarvApplication extends MultiDexApplication {
         instance = this;
         com.larv.ide.infrastructure.logging.AppLog.init(this);
         com.larv.ide.infrastructure.io.LocalHistory.init(this);
+        com.larv.ide.infrastructure.projectconfig.ProjectConfigStore.setErrorReporter(
+            (root, message) -> com.larv.ide.infrastructure.logging.AppLog.w(
+                "ProjectConfig", message));
         if (com.larv.ide.BuildConfig.DEBUG) {
             android.os.StrictMode.setThreadPolicy(new android.os.StrictMode.ThreadPolicy.Builder()
                 .detectDiskReads()

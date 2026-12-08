@@ -107,6 +107,8 @@ final class EditorTabsController {
         // Re-assert prefs on every switch: guarantees font/theme survive
         // fragment recreation, project switches, and restores.
         activity.applyPrefsToEditor();
+        // larv_config files are view-only with an explicit editor button.
+        activity.applyConfigFileMode(filePath);
         if (activity.openFiles.isEmpty()) {
             activity.noEditorPlaceholder.setVisibility(View.VISIBLE);
         }
@@ -136,6 +138,7 @@ final class EditorTabsController {
             activity.noEditorPlaceholder.setVisibility(View.VISIBLE);
             activity.runController.setRunEnabled(false);
             activity.statusText.setText("No runnable file");
+            activity.applyConfigFileMode("");
         }
         activity.sessionManager.saveNow();
     }

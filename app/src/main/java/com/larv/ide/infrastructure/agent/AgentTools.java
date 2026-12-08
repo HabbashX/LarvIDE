@@ -35,6 +35,7 @@ public final class AgentTools {
     public static final String EDIT_FILE = "edit_file";
     public static final String SEARCH_TEXT = "search_text";
     public static final String RUN_COMMAND = "run_command";
+    public static final String CONFIGURE_PROJECT = "configure_project";
 
     private static final int MAX_LIST = 300;
     private static final int MAX_READ_LINES = 1500;
@@ -164,7 +165,45 @@ public final class AgentTools {
                 + "that waits for input. Prefer the project's build tool when one exists.",
             schema(runProps, "command")));
 
+        // Constrained project configuration: only these fields, never new ones.
+        Map<String, Object> configProps = new LinkedHashMap<>();
+        configProps.put("name", stringProp("Project name."));
+        configProps.put("author", stringProp("Author name."));
+        configProps.put("language", stringProp(
+            "Language id, e.g. java, python, cpp, javascript, html, css, sql, go, rust."));
+        configProps.put("build_tool", stringProp(
+            "Build tool: none, gradle, maven, make, cmake, npm or cargo."));
+        configProps.put("entry", stringProp("Entry file relative to the project root."));
+        configProps.put("lsp_servers", arrayProp(
+            "Language server ids allowed to run for this project (from the app's known "
+                + "servers). Replaces the current list.",
+            "string"));
+        configProps.put("max_servers", intProp(
+            "Maximum concurrently running language servers (1-4)."));
+        configProps.put("run_args", arrayProp(
+            "Arguments passed when running the project. Replaces the current list.",
+            "string"));
+        configProps.put("packages", arrayProp(
+            "Termux packages the project expects. Replaces the current list.",
+            "string"));
+        specs.add(new ToolSpec(CONFIGURE_PROJECT,
+            "Change values in the project's larv_config/config.larvey. This is the ONLY "
+                + "way to modify that file: it cannot add fields or blocks, only set the "
+                + "listed values. Omit a field to keep it unchanged. Arrays replace the "
+                + "whole list.",
+            schema(configProps)));
+
         return specs;
+    }
+
+    private static Map<String, Object> arrayProp(String description, String itemType) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("type", "array");
+        m.put("description", description);
+        Map<String, Object> items = new LinkedHashMap<>();
+        items.put("type", itemType);
+        m.put("items", items);
+        return m;
     }
 
     private static Map<String, Object> schema(Map<String, Object> properties,
@@ -219,6 +258,7 @@ public final class AgentTools {
             if (EDIT_FILE.equals(name)) return editFile(args);
             if (SEARCH_TEXT.equals(name)) return searchText(args);
             if (RUN_COMMAND.equals(name)) return runCommand(args, output);
+            if (CONFIGURE_PROJECT.equals(name)) return configureProject(args);
             return "Error: unknown tool '" + name + "'";
         } catch (Exception e) {
             String msg = e.getMessage();
@@ -321,6 +361,7 @@ public final class AgentTools {
         }
         File f = resolve(path);
         if (f.isDirectory()) return "Error: is a directory: " + relPath(f);
+        if (isManagedConfig(f)) return managedConfigError();
         File parent = f.getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             return "Error: cannot create folder " + relPath(parent);
@@ -342,6 +383,98 @@ public final class AgentTools {
         r.addProperty("bytes", data.length);
         if (undoId != null) r.addProperty("undoId", undoId);
         return r.toString();
+    }
+
+    private boolean isManagedConfig(File file) {
+        return com.larv.ide.infrastructure.projectconfig.ProjectConfigStore
+            .isProtectedPath(projectRoot, file);
+    }
+
+    private static String managedConfigError() {
+        return "Error: larv_config is managed by the configuration editor. "
+            + "Use configure_project to change project settings.";
+    }
+
+    /**
+     * Changes existing values in larv_config/config.larvey. The argument set is
+     * fixed by the tool schema, so the agent cannot introduce new fields.
+     */
+    private String configureProject(JsonObject args) throws Exception {
+        com.larv.ide.infrastructure.projectconfig.ProjectConfig config =
+            com.larv.ide.infrastructure.projectconfig.ProjectConfigStore.load(projectRoot);
+
+        if (args.has("name") && !args.get("name").isJsonNull()) {
+            config.name = args.get("name").getAsString().trim();
+        }
+        if (args.has("author") && !args.get("author").isJsonNull()) {
+            config.author = args.get("author").getAsString().trim();
+        }
+        if (args.has("language") && !args.get("language").isJsonNull()) {
+            String language = args.get("language").getAsString().trim()
+                .toLowerCase(Locale.ROOT);
+            if (!com.larv.ide.infrastructure.projectconfig.ProjectConfig.KNOWN_LANGUAGES
+                .contains(language)) {
+                return "Error: unknown language '" + language + "'";
+            }
+            config.language = language;
+        }
+        if (args.has("build_tool") && !args.get("build_tool").isJsonNull()) {
+            String tool = args.get("build_tool").getAsString().trim()
+                .toLowerCase(Locale.ROOT);
+            if (!com.larv.ide.infrastructure.projectconfig.ProjectConfig.KNOWN_BUILD_TOOLS
+                .contains(tool)) {
+                return "Error: unknown build tool '" + tool + "'";
+            }
+            config.build.tool = tool;
+        }
+        if (args.has("entry") && !args.get("entry").isJsonNull()) {
+            config.build.entry = args.get("entry").getAsString().trim();
+        }
+        if (args.has("lsp_servers") && args.get("lsp_servers").isJsonArray()) {
+            List<String> servers = new ArrayList<>();
+            for (com.google.gson.JsonElement element : args.getAsJsonArray("lsp_servers")) {
+                if (element == null || element.isJsonNull()) continue;
+                String id = element.getAsString().trim();
+                if (com.larv.ide.infrastructure.analysis.LspProvider.byId(id) == null) {
+                    return "Error: unknown language server '" + id + "'";
+                }
+                if (!servers.contains(id)) servers.add(id);
+            }
+            config.lsp.servers = servers;
+        }
+        if (args.has("max_servers") && !args.get("max_servers").isJsonNull()) {
+            int max = args.get("max_servers").getAsInt();
+            if (max < 1 || max > 4) return "Error: max_servers must be between 1 and 4";
+            config.lsp.maxServers = max;
+        }
+        if (args.has("run_args") && args.get("run_args").isJsonArray()) {
+            config.run.args = stringList(args.getAsJsonArray("run_args"));
+        }
+        if (args.has("packages") && args.get("packages").isJsonArray()) {
+            config.run.packages = stringList(args.getAsJsonArray("packages"));
+        }
+
+        if (!com.larv.ide.infrastructure.projectconfig.ProjectConfigStore
+            .save(projectRoot, config)) {
+            return "Error: could not save larv_config/config.larvey";
+        }
+        JsonObject result = new JsonObject();
+        result.addProperty("ok", true);
+        result.addProperty("path", "larv_config/config.larvey");
+        result.addProperty("language", config.language);
+        result.addProperty("maxServers", config.effectiveMaxServers());
+        return result.toString();
+    }
+
+    private static List<String> stringList(com.google.gson.JsonArray array) {
+        List<String> out = new ArrayList<>();
+        if (array == null) return out;
+        for (com.google.gson.JsonElement element : array) {
+            if (element == null || element.isJsonNull()) continue;
+            String value = element.getAsString().trim();
+            if (!value.isEmpty()) out.add(value);
+        }
+        return out;
     }
 
     /** Copies a file into the undo folder; returns the undo id or null. */
@@ -373,6 +506,7 @@ public final class AgentTools {
         if (!f.isFile()) {
             return "Error: not a file: " + relPath(f) + " (use write_file to create it)";
         }
+        if (isManagedConfig(f)) return managedConfigError();
         if (f.length() > MAX_EDIT_BYTES) {
             return "Error: file is too large to edit (" + f.length()
                 + " bytes). Use read_file with line ranges and write_file instead.";

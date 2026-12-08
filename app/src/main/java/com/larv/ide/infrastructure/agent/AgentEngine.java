@@ -342,6 +342,8 @@ public final class AgentEngine {
                 return "Searching \"" + query + "\"";
             case AgentTools.RUN_COMMAND:
                 return "Running " + abbreviate(command, 48);
+            case AgentTools.CONFIGURE_PROJECT:
+                return "Updating project configuration";
             default:
                 return "Running " + name;
         }
