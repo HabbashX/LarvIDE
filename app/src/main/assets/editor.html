@@ -177,6 +177,35 @@
             color: #BCBEC4 !important;
             box-shadow: 0 6px 18px rgba(0, 0, 0, .4) !important;
         }
+        /* Search bar, same surface as the completion popup. */
+        .monaco-editor .find-widget {
+            background: #2B2D30 !important;
+            border: 1px solid #43454A !important;
+            border-radius: 4px !important;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, .4) !important;
+            color: #DFE1E5 !important;
+        }
+        .monaco-editor .find-widget .monaco-inputbox {
+            background: #1E1F22 !important;
+            border: 1px solid #43454A !important;
+            border-radius: 2px !important;
+        }
+        .monaco-editor .find-widget .monaco-inputbox input {
+            color: #DFE1E5 !important;
+        }
+        .monaco-editor .find-widget .button {
+            border-radius: 2px !important;
+        }
+        .monaco-editor .find-widget .button:hover {
+            background: #313438 !important;
+        }
+        .monaco-editor .find-widget .monaco-checkbox .label {
+            color: #BCBEC4 !important;
+        }
+        /* Current line + selection tuned for the dark editor. */
+        .monaco-editor .current-line {
+            border: none !important;
+        }
     </style>
 </head>
 <body>
@@ -431,8 +460,10 @@
                 insertSpaces: true,
                 scrollBeyondLastLine: false,
                 renderLineHighlight: 'gutter',
-                selectionHighlight: false,
-                occurrencesHighlight: false,
+                selectionHighlight: true,
+                occurrencesHighlight: true,
+                bracketPairColorization: { enabled: true },
+                guides: { bracketPairs: true, indentation: true },
                 matchBrackets: 'near',
                 autoIndent: 'full',
                 formatOnPaste: false,
@@ -453,9 +484,9 @@
                 folding: true,
                 renderIndentGuides: false,
                 renderWhitespace: 'selection',
-                cursorBlinking: 'blink',
-                cursorSmoothCaretAnimation: 'off',
-                smoothScrolling: false
+                cursorBlinking: 'smooth',
+                cursorSmoothCaretAnimation: 'on',
+                smoothScrolling: true
             });
 
             let positions = {};
