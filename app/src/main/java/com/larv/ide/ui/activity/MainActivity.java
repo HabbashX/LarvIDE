@@ -982,6 +982,7 @@ public class MainActivity extends AppCompatActivity
                 case 3: title = "Terminal"; break;
                 case 4: title = "Structure"; break;
                 case 5: title = "Downloads"; break;
+                case 6: title = "Build"; break;
                 default: title = getString(R.string.run_code); break;
             }
             tab.setText(title);
@@ -1757,6 +1758,27 @@ public class MainActivity extends AppCompatActivity
 
     void openFileInEditor(@NonNull File file) {
         editorTabs.openFileInEditor(file);
+    }
+
+    /** Root of the open project, or null (public for fragments). */
+    public File getCurrentProjectRoot() {
+        return currentProject == null ? null : currentProject.getRootDir();
+    }
+
+    /** Runs a build task in the terminal tab and brings it to the front. */
+    public void runBuildCommand(String command) {
+        if (command == null || command.trim().isEmpty()) return;
+        if (bottomToolWindow != null) {
+            bottomToolWindow.setVisibility(View.VISIBLE);
+            bottomWindowVisible = true;
+        }
+        if (bottomViewPager != null) bottomViewPager.setCurrentItem(3, true);
+        if (bottomPanelAdapter == null) return;
+        com.larv.ide.ui.fragment.TerminalFragment terminal =
+            bottomPanelAdapter.getTerminalFragment();
+        File workdir = currentProject == null ? null : currentProject.getRootDir();
+        terminal.openSession(workdir);
+        terminal.runInTerminal(command);
     }
 
     private void ensureEditorFragment() {

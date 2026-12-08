@@ -5,6 +5,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 
+import com.larv.ide.ui.fragment.BuildFragment;
 import com.larv.ide.ui.fragment.ErrorsFragment;
 import com.larv.ide.ui.fragment.OutputFragment;
 import com.larv.ide.ui.fragment.PreviewFragment;
@@ -20,6 +21,7 @@ public class BottomPanelAdapter extends FragmentStateAdapter {
     private final TerminalFragment terminalFragment = new TerminalFragment();
     private final StructureFragment structureFragment = new StructureFragment();
     private final DownloadsFragment downloadsFragment = new DownloadsFragment();
+    private final BuildFragment buildFragment = new BuildFragment();
 
     public BottomPanelAdapter(@NonNull FragmentActivity fragmentActivity) {
         super(fragmentActivity);
@@ -34,13 +36,14 @@ public class BottomPanelAdapter extends FragmentStateAdapter {
             case 3: return terminalFragment;
             case 4: return structureFragment;
             case 5: return downloadsFragment;
+            case 6: return buildFragment;
             default: return outputFragment;
         }
     }
 
     @Override
     public int getItemCount() {
-        return 6;
+        return 7;
     }
 
     public OutputFragment getOutputFragment() {
@@ -65,5 +68,9 @@ public class BottomPanelAdapter extends FragmentStateAdapter {
 
     public DownloadsFragment getDownloadsFragment() {
         return downloadsFragment;
+    }
+
+    public BuildFragment getBuildFragment() {
+        return buildFragment;
     }
 }

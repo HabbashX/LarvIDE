@@ -303,6 +303,19 @@ public class TerminalFragment extends Fragment {
         focusTerminal();
     }
 
+    /**
+     * Types a command into the active shell (opening one if needed), so build
+     * output streams live and Ctrl+C still stops it.
+     */
+    public void runInTerminal(String command) {
+        if (command == null || command.trim().isEmpty()) return;
+        if (terminalContainer == null) return;
+        if (tabs.isEmpty()) openSession(requestedWorkdir);
+        if (tabs.isEmpty()) return;
+        write(command + "\n");
+        focusTerminal();
+    }
+
     /** Open one more shell next to the existing tabs. */
     public void newTab(@Nullable File workingDirectory) {
         if (terminalContainer == null) {
