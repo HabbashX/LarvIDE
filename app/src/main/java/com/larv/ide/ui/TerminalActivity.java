@@ -22,6 +22,7 @@ public class TerminalActivity extends AppCompatActivity {
         FrameLayout container = new FrameLayout(this);
         container.setId(View.generateViewId());
         setContentView(container);
+        ImmersiveMode.apply(this);
 
         TerminalFragment fragment = new TerminalFragment();
         getSupportFragmentManager().beginTransaction()
@@ -29,5 +30,11 @@ public class TerminalActivity extends AppCompatActivity {
 
         String workdir = getIntent().getStringExtra(EXTRA_WORKDIR);
         fragment.openSession(workdir == null ? null : new File(workdir));
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) ImmersiveMode.apply(this);
     }
 }

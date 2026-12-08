@@ -813,6 +813,15 @@ public class SettingsDialog {
                     .putBoolean(com.larv.ide.ui.activity.KeyboardShortcuts.PREF_ENABLED,
                         checked)
                     .apply()));
+        pane.addView(toggle(activity, accent,
+                "Hide system navigation buttons (full screen)",
+                prefs.getBoolean(com.larv.ide.ui.ImmersiveMode.PREF_HIDE_NAV, true),
+                (b, checked) -> {
+                    prefs.edit()
+                        .putBoolean(com.larv.ide.ui.ImmersiveMode.PREF_HIDE_NAV, checked)
+                        .apply();
+                    com.larv.ide.ui.ImmersiveMode.apply(activity);
+                }));
 
         pane.addView(divider(activity));
         pane.addView(sectionTitle(activity, "Font Size"));

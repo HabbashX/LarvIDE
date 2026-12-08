@@ -199,6 +199,7 @@ public class MainActivity extends AppCompatActivity
         applySelectedTheme();
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        com.larv.ide.ui.ImmersiveMode.apply(this);
 
         // SAF document pickers: export writes to a user-chosen file, import
         // reads a ZIP the user picks and extracts it into the projects folder.
@@ -639,6 +640,13 @@ public class MainActivity extends AppCompatActivity
             })
             .setNegativeButton("Keep my edits", null)
             .show();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // Re-hide the navigation bar after dialogs, the keyboard or a task switch.
+        if (hasFocus) com.larv.ide.ui.ImmersiveMode.apply(this);
     }
 
     // Hardware keyboards: IDE shortcuts are handled before the focused view,

@@ -150,6 +150,7 @@ public class AgentActivity extends AppCompatActivity implements AgentChatAdapter
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_agent);
+        com.larv.ide.ui.ImmersiveMode.apply(this);
 
         config = AgentConfig.load(this);
         store = AgentStore.forApp(this);
@@ -1196,6 +1197,12 @@ public class AgentActivity extends AppCompatActivity implements AgentChatAdapter
     /* --------------------------------------------------------------------- */
     /* Helpers                                                               */
     /* --------------------------------------------------------------------- */
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) com.larv.ide.ui.ImmersiveMode.apply(this);
+    }
 
     @Override
     public void onBackPressed() {
