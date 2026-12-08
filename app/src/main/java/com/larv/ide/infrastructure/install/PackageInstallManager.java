@@ -260,14 +260,10 @@ public final class PackageInstallManager {
                     return;
                 }
             }
-            if (job.verifyBinary != null) {
-                File binary = new File(
-                    com.larv.ide.infrastructure.run.backend.embedded.EmbeddedRuntime
-                        .prefixDir(appContext), "bin/" + job.verifyBinary);
-                if (!binary.isFile()) {
-                    fail(job, job.verifyBinary + " was not installed");
-                    return;
-                }
+            if (job.verifyBinary != null
+                && !verifyBinaryInRuntime(target, job.verifyBinary)) {
+                fail(job, job.verifyBinary + " was not installed");
+                return;
             }
             job.state = State.SUCCESS;
             job.percent = 100;
@@ -294,6 +290,39 @@ public final class PackageInstallManager {
 
     private static String downloadKey(Job job) {
         return "package-" + job.id;
+    }
+
+    /**
+     * Checks a binary inside the Linux environment instead of on the host.
+     *
+     * <p>Termux packages link binaries with guest-absolute targets such as
+     * {@code /data/data/com.termux/files/usr/lib/jvm/...}; on the host those
+     * links point nowhere, so a {@code File.isFile()} check reported working
+     * tools (javac from openjdk) as missing. If the tool is still not on PATH,
+     * a JDK tool shipped under {@code $PREFIX/lib/jvm/*}{@code /bin} is linked
+     * into {@code $PREFIX/bin} once. Safe for any binary name.</p>
+     */
+    private boolean verifyBinaryInRuntime(EmbeddedLinuxBackend target, String binary) {
+        if (binary == null || !binary.matches("[A-Za-z0-9._-]+")) return false;
+        String script = "export PATH=\"$PREFIX/bin:$PATH\"; "
+            + "command -v " + binary + " >/dev/null 2>&1 || "
+            + "for f in \"$PREFIX\"/lib/jvm/*/bin/" + binary + "; do "
+            + "[ -x \"$f\" ] && ln -sf \"$f\" \"$PREFIX/bin/" + binary + "\" && break; done; "
+            + "command -v " + binary + " >/dev/null 2>&1";
+        final boolean[] found = {false};
+        try {
+            target.executeCapture(
+                new ExecRequest(Arrays.asList("bash", "-c", script), null, false),
+                new EmbeddedLinuxBackend.OutputSink() {
+                    @Override public void onStdout(byte[] data, int len) { }
+                    @Override public void onStderr(byte[] data, int len) { }
+                    @Override public void onExit(int exitCode) { found[0] = exitCode == 0; }
+                });
+        } catch (Exception e) {
+            Log.w(TAG, "Could not verify " + binary + " in the Linux environment", e);
+            return false;
+        }
+        return found[0];
     }
 
     /** Run a post-install shell command inside the prefix, streaming its log. */

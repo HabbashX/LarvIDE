@@ -98,8 +98,7 @@ public class EditorFragment extends Fragment {
     public void insertSymbol(String symbol) {
         if (!isReady || webView == null || symbol == null) return;
         final String arg = "Tab".equals(symbol) ? "TAB" : escapeForJs(symbol);
-        webView.post(() -> webView.evaluateJavascript(
-            "window.insertText('" + arg + "');", null));
+        postJs("window.insertText('" + arg + "');");
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "ClickableViewAccessibility"})
@@ -186,36 +185,38 @@ public class EditorFragment extends Fragment {
         }
     }
 
+    /**
+     * Posts JS to the live editor WebView. The view is captured locally and
+     * re-checked inside the runnable: a queued post can outlive the fragment
+     * (project switch, activity recreation) and the field becomes null.
+     */
+    private void postJs(String js) {
+        final WebView view = webView;
+        if (!isReady || view == null) return;
+        view.post(() -> {
+            if (view == webView) view.evaluateJavascript(js, null);
+        });
+    }
+
     public void showDiagnosticsJson(String json) {
-        if (isReady && webView != null) {
-            webView.post(() -> webView.evaluateJavascript("window.showDiagnostics(" + json + ");", null));
-        }
+        postJs("window.showDiagnostics(" + json + ");");
     }
 
     public void clearDiagnostics() {
-        if (isReady && webView != null) {
-            webView.post(() -> webView.evaluateJavascript("window.clearDiagnostics();", null));
-        }
+        postJs("window.clearDiagnostics();");
     }
 
     public void focus() {
-        if (isReady && webView != null) {
-            webView.post(() -> webView.evaluateJavascript("window.focus();", null));
-        }
+        postJs("window.focus();");
     }
 
     public void execAction(String action) {
-        if (isReady && webView != null) {
-            webView.post(() -> webView.evaluateJavascript("window.execAction('" + action + "');", null));
-        }
+        postJs("window.execAction('" + action + "');");
     }
 
     /** Move the caret to a 1-based line and scroll it into view. */
     public void revealLine(int line) {
-        if (isReady && webView != null && line > 0) {
-            webView.post(() -> webView.evaluateJavascript(
-                "window.revealLine(" + line + ");", null));
-        }
+        if (line > 0) postJs("window.revealLine(" + line + ");");
     }
 
     public void applyEditorSettings(int fontSize, int tabSize, boolean lineNumbers, boolean wordWrap) {
@@ -240,19 +241,17 @@ public class EditorFragment extends Fragment {
             pendingSettingsJs = js;
             return;
         }
-        webView.post(() -> webView.evaluateJavascript(js, null));
+        postJs(js);
     }
 
     public void applyEditorTheme(String themeId) {
-        if (!isReady || webView == null || themeId == null || themeId.isEmpty()) return;
+        if (themeId == null || themeId.isEmpty()) return;
         final String safe = themeId.replaceAll("[^a-zA-Z0-9\\-]", "");
-        webView.post(() -> webView.evaluateJavascript("window.setEditorTheme('" + safe + "');", null));
+        postJs("window.setEditorTheme('" + safe + "');");
     }
 
     public void setCursorPositions(String positionsJson) {
-        if (!isReady || webView == null) return;
-        String js = "window.setCursorPositions(" + positionsJson + ");";
-        webView.post(() -> webView.evaluateJavascript(js, null));
+        postJs("window.setCursorPositions(" + positionsJson + ");");
     }
 
     @Override
@@ -335,11 +334,8 @@ public class EditorFragment extends Fragment {
                 listener.onCompletionsRequested(file, line, column,
                     prefix == null ? "" : prefix, memberOf == null ? "" : memberOf, requestId,
                     completions -> {
-                        if (isReady && webView != null) {
-                            String json = GSON.toJson(completions);
-                            final String js = "window.__larvDeliverCompletions(" + requestId + "," + json + ");";
-                            webView.post(() -> webView.evaluateJavascript(js, null));
-                        }
+                        String json = GSON.toJson(completions);
+                        postJs("window.__larvDeliverCompletions(" + requestId + "," + json + ");");
                     });
             }
         }
