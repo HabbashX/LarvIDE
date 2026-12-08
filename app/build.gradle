@@ -128,4 +128,9 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20231013'
     testImplementation 'net.sf.kxml:kxml2:2.3.0'
+
+    // Vendored Larvey modules (annotations, core, mapper, api): the project
+    // configuration language. Bytecode mapping is excluded: ASM-generated
+    // classes cannot load on ART.
+    implementation project(':larvey')
 }

@@ -1,2 +1,3 @@
 rootProject.name = "LarvCode"
 include ':app'
+include ':larvey'
