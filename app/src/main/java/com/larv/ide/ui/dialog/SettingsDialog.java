@@ -819,6 +819,15 @@ public class SettingsDialog {
                 (b, checked) -> prefs.edit()
                     .putBoolean("snippetsEnabled", checked).apply()));
         pane.addView(toggle(activity, accent,
+                "Use project build tool for Run (Gradle run, mvn exec:java, "
+                    + "npm start, cargo run…)",
+                prefs.getBoolean(com.larv.ide.infrastructure.buildtools
+                    .BuildToolRunCommand.PREF_USE_BUILD_TOOL_FOR_RUN, false),
+                (b, checked) -> prefs.edit()
+                    .putBoolean(com.larv.ide.infrastructure.buildtools
+                        .BuildToolRunCommand.PREF_USE_BUILD_TOOL_FOR_RUN, checked)
+                    .apply()));
+        pane.addView(toggle(activity, accent,
                 "Hide system navigation buttons (full screen)",
                 prefs.getBoolean(com.larv.ide.ui.ImmersiveMode.PREF_HIDE_NAV, true),
                 (b, checked) -> {

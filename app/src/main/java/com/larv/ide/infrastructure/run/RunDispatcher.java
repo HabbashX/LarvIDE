@@ -4,12 +4,15 @@ import android.content.SharedPreferences;
 
 import androidx.annotation.Nullable;
 
+import com.larv.ide.infrastructure.buildtools.BuildTaskProvider;
+import com.larv.ide.infrastructure.buildtools.BuildToolRunCommand;
 import com.larv.ide.infrastructure.buildtools.LarvBuildParser;
 import com.larv.ide.infrastructure.database.DatabaseConnection;
 import com.larv.ide.infrastructure.database.DatabaseStore;
 import com.larv.ide.infrastructure.database.SqlCommands;
 import com.larv.ide.infrastructure.model.Project;
 import com.larv.ide.infrastructure.project.ProjectRecognizer;
+import com.larv.ide.infrastructure.projectconfig.ProjectConfigStore;
 import com.larv.ide.infrastructure.run.backend.ExecRequest;
 import com.larv.ide.infrastructure.run.backend.BackendUnavailableException;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend;
@@ -82,6 +85,25 @@ public class RunDispatcher {
 
     public void dispatch() {
         if (host.isBusy()) return;
+
+        // Opt-in for professional users: when "Use project build tool for Run"
+        // is on and the project has a tool with a real run task, use it instead
+        // of the default direct javac/direct path. With no such task we simply
+        // continue with the default below.
+        if (host.prefs() != null && host.prefs().getBoolean(
+                BuildToolRunCommand.PREF_USE_BUILD_TOOL_FOR_RUN, false)) {
+            Project project = host.currentProject();
+            File root = project != null ? project.getRootDir() : null;
+            if (root != null) {
+                String tool = BuildTaskProvider.detectTool(root,
+                    ProjectConfigStore.load(root));
+                List<String> cmd = BuildToolRunCommand.forTool(root, tool);
+                if (cmd != null) {
+                    runBuildToolCommand(cmd, tool);
+                    return;
+                }
+            }
+        }
 
         LarvBuildParser.BuildSpec spec = loadBuildSpec();
         String activePath = host.activeFilePath();
@@ -238,6 +260,34 @@ public class RunDispatcher {
             case "sql": return ProjectRecognizer.SQL;
             default: return null;
         }
+    }
+
+    /** Runs an explicit build-tool command as a live interactive process. */
+    private void runBuildToolCommand(List<String> cmd, String tool) {
+        host.setBusy(true);
+        host.typeCheckHandler().removeCallbacksAndMessages(null);
+        Project project = host.currentProject();
+        File root = project != null ? project.getRootDir()
+            : new File(activeOrHome());
+        try {
+            host.runEmbeddedInteractive(
+                new ExecRequest(cmd, root.getAbsolutePath(), true), null);
+            host.setStatus("Running via " + tool + ": " + String.join(" ", cmd));
+        } catch (BackendUnavailableException ex) {
+            host.toast("Linux runtime not ready: " + ex.getState());
+            host.openEmbeddedSetup();
+        } finally {
+            host.setBusy(false);
+        }
+    }
+
+    private String activeOrHome() {
+        String active = host.activeFilePath();
+        if (active != null && !active.isEmpty()) {
+            File parent = new File(active).getParentFile();
+            if (parent != null) return parent.getAbsolutePath();
+        }
+        return System.getProperty("user.home", "/");
     }
 
     private void runInEmbedded(LarvBuildParser.BuildSpec spec, String entryPath,
