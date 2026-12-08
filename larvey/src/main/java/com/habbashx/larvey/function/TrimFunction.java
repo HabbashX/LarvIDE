@@ -18,6 +18,6 @@ public final class TrimFunction implements LarveyFunction {
         if (!(argument instanceof LarveyValue.StringValue stringValue)) {
             throw new IllegalArgumentException("trim() argument must be a string");
         }
-        return new LarveyValue.StringValue(stringValue.value().strip(), argument.location());
+        return new LarveyValue.StringValue(stringValue.value().trim(), argument.location());
     }
 }

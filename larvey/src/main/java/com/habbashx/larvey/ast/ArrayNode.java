@@ -4,7 +4,7 @@ import java.util.List;
 
 public record ArrayNode(List<ValueNode> elements, SourceLocation location) implements ValueNode {
     public ArrayNode {
-        elements = List.copyOf(elements);
+        elements = com.habbashx.larvey.util.Compat.listCopyOf(elements);
     }
 
     @Override

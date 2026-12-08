@@ -47,7 +47,7 @@ public final class LarveySerializer {
             return;
         }
         if (value instanceof java.util.Optional<?> optional) {
-            if (optional.isEmpty()) {
+            if (!optional.isPresent()) {
                 if (!isRoot) {
                     emitKey(name, out, indent);
                     out.append("null\n");
@@ -142,7 +142,7 @@ public final class LarveySerializer {
             if (fieldValue == null) {
                 continue;
             }
-            if (fieldValue instanceof java.util.Optional<?> optional && optional.isEmpty()) {
+            if (fieldValue instanceof java.util.Optional<?> optional && !optional.isPresent()) {
                 continue;
             }
             if (isBean(fieldValue)) {
@@ -160,9 +160,6 @@ public final class LarveySerializer {
             }
             if (property.field() != null) {
                 return property.field().get(bean);
-            }
-            if (property.recordComponent() != null) {
-                return property.recordComponent().getAccessor().invoke(bean);
             }
             return null;
         } catch (Exception e) {

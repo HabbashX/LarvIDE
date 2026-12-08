@@ -23,7 +23,7 @@ public final class FileFunction implements LarveyFunction {
         }
         Path path = Paths.get(stringValue.value());
         try {
-            return new LarveyValue.StringValue(Files.readString(path), first.location());
+            return new LarveyValue.StringValue(com.habbashx.larvey.util.Compat.readString(path), first.location());
         } catch (Exception e) {
             if (arguments.size() == 2) {
                 LarveyValue fallback = arguments.get(1);

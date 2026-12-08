@@ -29,8 +29,8 @@ public final class Configuration {
     private final String path;
 
     private Configuration(Map<String, LarveyValue> properties, Map<String, Configuration> blocks, SourceLocation location, String path) {
-        this.properties = Map.copyOf(properties);
-        this.blocks = Map.copyOf(blocks);
+        this.properties = com.habbashx.larvey.util.Compat.mapCopyOf(properties);
+        this.blocks = com.habbashx.larvey.util.Compat.mapCopyOf(blocks);
         this.location = location;
         this.path = path;
     }

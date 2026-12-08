@@ -29,7 +29,7 @@ public final class Larvey {
 
     public static LarveyDocument load(Path path) {
         try {
-            return parse(Files.readString(path));
+            return parse(com.habbashx.larvey.util.Compat.readString(path));
         } catch (IOException e) {
             throw new com.habbashx.larvey.exception.LarveyException("Cannot read file '" + path + "'", e);
         }
@@ -41,7 +41,7 @@ public final class Larvey {
 
     public static void write(Object value, Path path) {
         try {
-            Files.writeString(path, write(value));
+            com.habbashx.larvey.util.Compat.writeString(path, write(value));
         } catch (IOException e) {
             throw new com.habbashx.larvey.exception.LarveyException("Cannot write file '" + path + "'", e);
         }
@@ -75,7 +75,7 @@ public final class Larvey {
 
         public LarveyDocument load(Path path) {
             try {
-                return parse(Files.readString(path));
+                return parse(com.habbashx.larvey.util.Compat.readString(path));
             } catch (IOException e) {
                 throw new com.habbashx.larvey.exception.LarveyException("Cannot read file '" + path + "'", e);
             }

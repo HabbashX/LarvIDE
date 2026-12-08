@@ -4,7 +4,7 @@ import java.util.List;
 
 public record FunctionCallNode(String name, List<ValueNode> arguments, SourceLocation location) implements ValueNode {
     public FunctionCallNode {
-        arguments = List.copyOf(arguments);
+        arguments = com.habbashx.larvey.util.Compat.listCopyOf(arguments);
     }
 
     @Override

@@ -25,7 +25,7 @@ public final class Parser {
     private int position;
 
     public Parser(List<Token> tokens) {
-        this.tokens = List.copyOf(tokens);
+        this.tokens = com.habbashx.larvey.util.Compat.listCopyOf(tokens);
     }
 
     public ConfigurationNode parse() {

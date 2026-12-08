@@ -24,25 +24,25 @@ public sealed interface LarveyValue permits LarveyValue.StringValue, LarveyValue
 
     record ArrayValue(List<LarveyValue> elements, SourceLocation location) implements LarveyValue {
         public ArrayValue {
-            elements = List.copyOf(elements);
+            elements = com.habbashx.larvey.util.Compat.listCopyOf(elements);
         }
     }
 
     record ObjectValue(Map<String, LarveyValue> properties, SourceLocation location) implements LarveyValue {
         public ObjectValue {
-            properties = Map.copyOf(properties);
+            properties = com.habbashx.larvey.util.Compat.mapCopyOf(properties);
         }
     }
 
     record FunctionCallValue(String name, List<LarveyValue> arguments, SourceLocation location) implements LarveyValue {
         public FunctionCallValue {
-            arguments = List.copyOf(arguments);
+            arguments = com.habbashx.larvey.util.Compat.listCopyOf(arguments);
         }
     }
 
     record InterpolatedValue(String raw, List<Part> parts, SourceLocation location) implements LarveyValue {
         public InterpolatedValue {
-            parts = List.copyOf(parts);
+            parts = com.habbashx.larvey.util.Compat.listCopyOf(parts);
         }
 
         public sealed interface Part permits Text, Expression {

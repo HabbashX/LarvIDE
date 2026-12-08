@@ -4,7 +4,7 @@ import java.util.List;
 
 public record BlockNode(String name, List<AstNode> members, SourceLocation location) implements AstNode {
     public BlockNode {
-        members = List.copyOf(members);
+        members = com.habbashx.larvey.util.Compat.listCopyOf(members);
     }
 
     @Override

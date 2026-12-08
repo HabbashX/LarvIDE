@@ -33,6 +33,6 @@ public final class FunctionRegistry {
         if (fn == null) {
             throw new LarveyMappingException("Unknown function '" + name + "'", context.path(), owner == null ? Object.class : owner);
         }
-        return fn.invoke(List.copyOf(args), context);
+        return fn.invoke(com.habbashx.larvey.util.Compat.listCopyOf(args), context);
     }
 }

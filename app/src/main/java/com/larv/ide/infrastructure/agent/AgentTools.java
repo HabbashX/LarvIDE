@@ -297,7 +297,8 @@ public final class AgentTools {
         if (children == null) return false;
         Arrays.sort(children, Comparator.comparing(File::getName,
             String.CASE_INSENSITIVE_ORDER));
-        String indent = "  ".repeat(level + 1);
+        // String.repeat() is Android 11+, so build the indent manually.
+        String indent = spaces((level + 1) * 2);
         for (File c : children) {
             if (count[0] >= MAX_LIST) return true;
             if (c.isDirectory() && IGNORED_DIRS.contains(c.getName())) continue;
@@ -561,6 +562,13 @@ public final class AgentTools {
     private static String abbreviate(String text, int max) {
         if (text == null) return "";
         return text.length() <= max ? text : text.substring(0, max) + "\n…";
+    }
+
+    /** Java 8 replacement for String.repeat() (Android 11+ only). */
+    private static String spaces(int count) {
+        char[] chars = new char[Math.max(0, count)];
+        Arrays.fill(chars, ' ');
+        return new String(chars);
     }
 
     /** Whole-file text read with a bounded buffer (no java.nio.file on API 24). */

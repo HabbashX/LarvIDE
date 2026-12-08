@@ -290,7 +290,7 @@ public final class ReflectionMapper {
     }
 
     private Configuration syntheticConfig(LarveyValue.ObjectValue objectValue, String path) {
-        return Configuration.of(objectValue.properties(), Map.of(), objectValue.location(), path);
+        return Configuration.of(objectValue.properties(), com.habbashx.larvey.util.Compat.emptyMap(), objectValue.location(), path);
     }
 
     private Object convertArray(LarveyValue.ArrayValue arrayValue, Class<?> target, Type generic, String path, Class<?> owner) {

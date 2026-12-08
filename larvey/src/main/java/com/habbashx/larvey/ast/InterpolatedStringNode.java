@@ -4,7 +4,7 @@ import java.util.List;
 
 public record InterpolatedStringNode(String raw, List<Part> parts, SourceLocation location) implements ValueNode {
     public InterpolatedStringNode {
-        parts = List.copyOf(parts);
+        parts = com.habbashx.larvey.util.Compat.listCopyOf(parts);
     }
 
     @Override

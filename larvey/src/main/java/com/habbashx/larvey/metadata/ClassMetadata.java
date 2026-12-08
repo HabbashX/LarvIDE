@@ -38,8 +38,8 @@ public final class ClassMetadata<T> {
         this.root = root;
         this.record = record;
         this.creator = creator;
-        this.creatorParameters = List.copyOf(creatorParameters);
-        this.properties = List.copyOf(properties);
+        this.creatorParameters = com.habbashx.larvey.util.Compat.listCopyOf(creatorParameters);
+        this.properties = com.habbashx.larvey.util.Compat.listCopyOf(properties);
         Map<String, PropertyMetadata> map = new LinkedHashMap<>();
         for (PropertyMetadata p : properties) {
             map.put(p.name(), p);
@@ -47,7 +47,7 @@ public final class ClassMetadata<T> {
                 map.putIfAbsent(a, p);
             }
         }
-        this.lookup = Map.copyOf(map);
+        this.lookup = com.habbashx.larvey.util.Compat.mapCopyOf(map);
         this.noArgConstructor = noArgConstructor;
     }
 
@@ -62,7 +62,9 @@ public final class ClassMetadata<T> {
         if (config != null) {
             root = config.value();
         }
-        boolean isRecord = type.isRecord();
+        // Records are unsupported on Android: Class.isRecord() and
+        // Class.getRecordComponents() only exist from Java 16 / API 34.
+        boolean isRecord = false;
         Constructor<T> creator = null;
         List<CreatorParameter> creatorParameters = new ArrayList<>();
         Constructor<T> noArg = null;
@@ -73,22 +75,8 @@ public final class ClassMetadata<T> {
         } catch (NoSuchMethodException ignored) {
         }
         if (isRecord) {
-            RecordComponent[] components = type.getRecordComponents();
-            Class<?>[] paramTypes = new Class<?>[components.length];
-            for (int i = 0; i < components.length; i++) {
-                paramTypes[i] = components[i].getType();
-            }
-            Constructor<T> canonical;
-            try {
-                canonical = type.getDeclaredConstructor(paramTypes);
-                canonical.setAccessible(true);
-                creator = canonical;
-            } catch (NoSuchMethodException e) {
-                throw new LarveyMappingException("Record has no canonical constructor", "", type);
-            }
-            for (int i = 0; i < components.length; i++) {
-                creatorParameters.add(CreatorParameter.from(i, canonical.getParameters()[i], components[i]));
-            }
+            // Unreachable on Android; records need Java 16 reflection APIs.
+            throw new LarveyMappingException("Records are unsupported on Android", "", type);
         } else {
             Constructor<?>[] constructors = type.getDeclaredConstructors();
             Constructor<T> annotated = null;
@@ -107,7 +95,7 @@ public final class ClassMetadata<T> {
                 creator = annotated;
                 java.lang.reflect.Parameter[] params = annotated.getParameters();
                 for (int i = 0; i < params.length; i++) {
-                    creatorParameters.add(CreatorParameter.from(i, params[i], null));
+                    creatorParameters.add(CreatorParameter.from(i, params[i]));
                 }
             } else if (noArg == null && constructors.length == 1) {
                 Constructor<T> single = (Constructor<T>) constructors[0];
@@ -115,19 +103,12 @@ public final class ClassMetadata<T> {
                 creator = single;
                 java.lang.reflect.Parameter[] params = single.getParameters();
                 for (int i = 0; i < params.length; i++) {
-                    creatorParameters.add(CreatorParameter.from(i, params[i], null));
+                    creatorParameters.add(CreatorParameter.from(i, params[i]));
                 }
             }
         }
         List<PropertyMetadata> properties = new ArrayList<>();
-        if (isRecord) {
-            for (RecordComponent component : type.getRecordComponents()) {
-                PropertyMetadata pm = PropertyMetadata.fromRecordComponent(component);
-                if (pm != null) {
-                    properties.add(pm);
-                }
-            }
-        } else if (creator == null) {
+        if (creator == null) {
             Map<String, Method> setters = new LinkedHashMap<>();
             Map<String, Method> getters = new LinkedHashMap<>();
             for (Method m : type.getMethods()) {
@@ -229,7 +210,7 @@ public final class ClassMetadata<T> {
     }
 
     public record CreatorParameter(int index, String name, List<String> aliases, Class<?> type, java.lang.reflect.Type genericType, boolean required, String defaultValue, String format, Class<? extends com.habbashx.larvey.convert.LarveyConverter<?, ?>> converter) {
-        static CreatorParameter from(int index, java.lang.reflect.Parameter parameter, RecordComponent component) {
+        static CreatorParameter from(int index, java.lang.reflect.Parameter parameter) {
             String name = parameter.getName();
             List<String> aliases = new ArrayList<>();
             boolean required = false;
@@ -261,40 +242,7 @@ public final class ClassMetadata<T> {
                 if (fmt != null) {
                     format = fmt.value();
                 }
-                if (component != null) {
-                if ((lp == null || lp.value().isEmpty())) {
-                    LarveyProperty clp = component.getAnnotation(LarveyProperty.class);
-                    if (clp != null && !clp.value().isEmpty()) {
-                        name = clp.value();
-                    } else {
-                        name = component.getName();
-                    }
-                }
-                LarveyAlias cal = component.getAnnotation(LarveyAlias.class);
-                if (cal != null) {
-                    for (String a : cal.value()) {
-                        if (!aliases.contains(a)) {
-                            aliases.add(a);
-                        }
-                    }
-                }
-                if (component.isAnnotationPresent(LarveyRequired.class)) {
-                    required = true;
-                }
-                LarveyDefault cdef = component.getAnnotation(LarveyDefault.class);
-                if (cdef != null && defaultValue == null) {
-                    defaultValue = cdef.value();
-                }
-                LarveyConverter cconv = component.getAnnotation(LarveyConverter.class);
-                if (cconv != null && converter == null) {
-                    converter = cconv.value();
-                }
-                LarveyFormat cfmt = component.getAnnotation(LarveyFormat.class);
-                if (cfmt != null && format == null) {
-                    format = cfmt.value();
-                }
-            }
-            return new CreatorParameter(index, name, List.copyOf(aliases), parameter.getType(), parameter.getParameterizedType(), required, defaultValue, format, converter);
+            return new CreatorParameter(index, name, com.habbashx.larvey.util.Compat.listCopyOf(aliases), parameter.getType(), parameter.getParameterizedType(), required, defaultValue, format, converter);
         }
 
         public boolean matches(String key) {
