@@ -281,6 +281,8 @@ public final class PackageBrowserDialog {
 
         private void install(PackageCatalog.Entry entry, MaterialButton button) {
             button.setEnabled(false);
+            com.larv.ide.infrastructure.install.DownloadService
+                .maybeOfferBackgroundExemption(activity);
             PackageInstallManager.get(activity).enqueue(entry.title, entry.packages,
                 entry.command, entry.flagKey, entry.verifyBinary);
             status.setText(entry.title + " added to Downloads");

@@ -55,6 +55,63 @@ public class DownloadService extends Service {
 
     /* ------------------------------------------------------------ public API */
 
+    private static final String PREF_EXEMPTION_ASKED = "backgroundExemptionAsked";
+
+    /**
+     * True when the system may keep the download process alive while the app
+     * is closed. Always true before Android 6 and when the user exempted us.
+     */
+    public static boolean isExemptFromBatteryOptimizations(Context context) {
+        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        android.os.PowerManager pm = (android.os.PowerManager)
+            context.getSystemService(Context.POWER_SERVICE);
+        return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
+    }
+
+    /** Opens the system dialog that exempts Larv Code from battery optimization. */
+    public static void requestBatteryExemption(android.app.Activity activity) {
+        if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        try {
+            Intent intent = new Intent(
+                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            intent.setData(android.net.Uri.parse("package:" + activity.getPackageName()));
+            activity.startActivity(intent);
+        } catch (Exception e) {
+            try {
+                activity.startActivity(new Intent(
+                    android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /**
+     * Asks once (per app run of first download) whether the system may keep
+     * downloads alive after the app is closed. Shown from the screen that
+     * starts the download, never from the service.
+     */
+    public static void maybeOfferBackgroundExemption(android.app.Activity activity) {
+        if (activity == null || activity.isFinishing()) return;
+        if (isExemptFromBatteryOptimizations(activity)) return;
+        android.content.SharedPreferences prefs = activity.getSharedPreferences(
+            "larv_ide", Context.MODE_PRIVATE);
+        if (prefs.getBoolean(PREF_EXEMPTION_ASKED, false)) return;
+        prefs.edit().putBoolean(PREF_EXEMPTION_ASKED, true).apply();
+        new androidx.appcompat.app.AlertDialog.Builder(activity)
+            .setTitle("Keep downloading in the background?")
+            .setMessage("Larv Code runs downloads in a foreground service, so they "
+                + "continue when you leave the app or close it from recents. "
+                + "Android can still stop it to save battery, and MIUI on Xiaomi/Redmi "
+                + "is especially strict.\n\nAllow Larv Code to ignore battery "
+                + "optimization so the download finishes even with the app closed. "
+                + "On MIUI also set Battery saver to \"No restrictions\" and allow "
+                + "Autostart for Larv Code.")
+            .setPositiveButton("Allow", (dialog, which) ->
+                requestBatteryExemption(activity))
+            .setNegativeButton("Not now", null)
+            .show();
+    }
+
     public static void started(Context context, String key, String title) {
         progress(context, key, title, "Starting…", -1);
     }

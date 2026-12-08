@@ -92,6 +92,17 @@ public class DownloadsFragment extends Fragment implements PackageInstallManager
         }
         if (text.length() == 0) text.append("Background package installs");
         summary.setText(text);
+        // Without the battery exemption MIUI/Android may stop downloads when
+        // the app is closed; make the fix one tap away.
+        if (!com.larv.ide.infrastructure.install.DownloadService
+            .isExemptFromBatteryOptimizations(requireContext())) {
+            summary.append(" · tap to allow background downloads");
+            summary.setOnClickListener(v ->
+                com.larv.ide.infrastructure.install.DownloadService
+                    .requestBatteryExemption(requireActivity()));
+        } else {
+            summary.setOnClickListener(null);
+        }
         empty.setVisibility(jobs.isEmpty() ? View.VISIBLE : View.GONE);
         list.setVisibility(jobs.isEmpty() ? View.GONE : View.VISIBLE);
     }

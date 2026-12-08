@@ -401,6 +401,8 @@ public class MainActivity extends AppCompatActivity
                                       android.widget.Button downloadBtn,
                                       AlertDialog dialog) {
         com.larv.ide.infrastructure.logging.AppLog.i("Runtime", "Linux environment install started");
+        com.larv.ide.infrastructure.install.DownloadService
+            .maybeOfferBackgroundExemption(this);
         downloadBtn.setEnabled(false);
         downloadBtn.setVisibility(View.GONE);
         progress.setVisibility(View.VISIBLE);
