@@ -39,7 +39,7 @@ public final class LspProvider {
     static {
         List<LspProvider> list = new ArrayList<>();
         list.add(new LspProvider("java", "java", "Java", "jdtls",
-            "Eclipse JDT Language Server — manual install (not packaged by Termux)", true));
+            "Eclipse JDT Language Server (jdtls) — Packages → Language servers", true));
         list.add(new LspProvider("python", "python", "Python", "pylsp",
             "python-lsp-server — Packages → Language servers", false));
         list.add(new LspProvider("cpp", "cpp", "C/C++", "clangd",

@@ -220,6 +220,11 @@ public final class PackageCatalog {
         // ------------------------------------------------------ language servers
         // Installing a server never enables it: enable it in Settings → Language
         // Servers once it is present in the Linux environment.
+        lsp("java-lsp", "Java language server (jdtls)", JdtlsSetup.PACKAGES,
+            JdtlsSetup.installCommand(), "lsp-java", JdtlsSetup.BINARY,
+            "Eclipse JDT LS for Java projects: downloads the official server and "
+                + "creates the jdtls launcher automatically. Large download (needs "
+                + "Java 21); enable it in Settings → Language Servers afterwards."),
         lsp("lua-lsp", "Lua language server", Collections.singletonList("lua-language-server"),
             null, null, "lua-language-server",
             "Lua LSP server. After installing, enable it in Settings → Language Servers."),

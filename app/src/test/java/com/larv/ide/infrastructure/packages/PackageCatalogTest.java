@@ -68,9 +68,9 @@ public class PackageCatalogTest {
         List<PackageCatalog.Entry> servers =
             PackageCatalog.forCategory(PackageCatalog.Category.LSP);
         assertFalse(servers.isEmpty());
-        for (String id : new String[]{"python-lsp", "typescript-lsp", "bash-lsp",
-            "web-lsp", "yaml-lsp", "php-lsp", "ruby-lsp", "go-lsp", "rust-lsp",
-            "sql-lsp", "lua-lsp", "cmake-lsp", "asm-lsp"}) {
+        for (String id : new String[]{"java-lsp", "python-lsp", "typescript-lsp",
+            "bash-lsp", "web-lsp", "yaml-lsp", "php-lsp", "ruby-lsp", "go-lsp",
+            "rust-lsp", "sql-lsp", "lua-lsp", "cmake-lsp", "asm-lsp"}) {
             PackageCatalog.Entry entry = PackageCatalog.byId(id);
             assertNotNull("missing language server " + id, entry);
             assertEquals(PackageCatalog.Category.LSP, entry.category);
