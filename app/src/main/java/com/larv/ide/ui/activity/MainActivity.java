@@ -2007,6 +2007,15 @@ public class MainActivity extends AppCompatActivity
         bottomResizer.setVisibility(bottomWindowVisible ? View.VISIBLE : View.GONE);
     }
 
+    /** Reveal the Build tasks tab (bottom panel, last tab). */
+    void showBuildTasks() {
+        if (editorMaximized) toggleMaximizeEditor();
+        bottomWindowVisible = true;
+        bottomToolWindow.setVisibility(View.VISIBLE);
+        bottomResizer.setVisibility(View.VISIBLE);
+        bottomViewPager.setCurrentItem(6, true);
+    }
+
     /** Reveal the Downloads tab when an install starts in the background. */
     void showDownloads() {
         if (editorMaximized) toggleMaximizeEditor();

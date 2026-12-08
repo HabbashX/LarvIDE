@@ -13,4 +13,8 @@
         android:id="@+id/menu_open_terminal"
         android:title="Terminal" />
 
+    <item
+        android:id="@+id/menu_build_tasks"
+        android:title="Build tasks" />
+
 </menu>

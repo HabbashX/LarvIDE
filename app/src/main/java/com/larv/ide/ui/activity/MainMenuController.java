@@ -139,6 +139,9 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_open_terminal) {
             activity.runController.openEmbeddedTerminal();
             return true;
+        } else if (itemId == R.id.menu_build_tasks) {
+            activity.showBuildTasks();
+            return true;
         } else if (itemId == R.id.menu_settings) {
             activity.showSettingsDialog();
             return true;
