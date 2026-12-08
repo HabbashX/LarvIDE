@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.larv.ide.R;
-import com.larv.ide.infrastructure.build.BuildTaskProvider;
+import com.larv.ide.infrastructure.buildtools.BuildTaskProvider;
 import com.larv.ide.infrastructure.projectconfig.ProjectConfig;
 import com.larv.ide.infrastructure.projectconfig.ProjectConfigStore;
 import com.larv.ide.ui.activity.MainActivity;

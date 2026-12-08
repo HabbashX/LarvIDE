@@ -26,7 +26,7 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.larv.ide.R;
-import com.larv.ide.infrastructure.build.BuildTool;
+import com.larv.ide.infrastructure.buildtools.BuildTool;
 import com.larv.ide.infrastructure.install.PackageInstallManager;
 import com.larv.ide.infrastructure.model.Project;
 import com.larv.ide.infrastructure.project.ProjectManager;

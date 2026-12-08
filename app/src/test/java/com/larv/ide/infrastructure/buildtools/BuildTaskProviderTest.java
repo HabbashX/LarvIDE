@@ -1,4 +1,4 @@
-package com.larv.ide.infrastructure.build;
+package com.larv.ide.infrastructure.buildtools;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;

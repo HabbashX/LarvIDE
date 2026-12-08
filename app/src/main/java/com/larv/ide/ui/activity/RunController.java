@@ -6,7 +6,7 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.Toast;
 
-import com.larv.ide.infrastructure.build.LarvBuildParser;
+import com.larv.ide.infrastructure.buildtools.LarvBuildParser;
 import com.larv.ide.infrastructure.database.DatabaseConnection;
 import com.larv.ide.infrastructure.database.SqlCommands;
 import com.larv.ide.infrastructure.model.Diagnostic;

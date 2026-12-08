@@ -4,7 +4,7 @@ import android.content.SharedPreferences;
 
 import androidx.annotation.Nullable;
 
-import com.larv.ide.infrastructure.build.LarvBuildParser;
+import com.larv.ide.infrastructure.buildtools.LarvBuildParser;
 import com.larv.ide.infrastructure.database.DatabaseConnection;
 import com.larv.ide.infrastructure.database.DatabaseStore;
 import com.larv.ide.infrastructure.database.SqlCommands;
