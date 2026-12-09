@@ -1929,7 +1929,8 @@ public class MainActivity extends AppCompatActivity
         runController.stopRunningProcess();
     }
 
-    private void openFullscreenTerminal() {
+    /** Opens the dedicated full-screen terminal (OpenCode and anything else). */
+    void openFullscreenTerminal() {
         runController.openFullscreenTerminal();
     }
 

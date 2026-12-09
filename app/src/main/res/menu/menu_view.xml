@@ -14,6 +14,10 @@
         android:checked="true" />
 
     <item
+        android:id="@+id/menu_fullscreen_terminal"
+        android:title="Full-screen Terminal" />
+
+    <item
         android:id="@+id/menu_expand_editor"
         android:title="Maximize Editor"
         android:checkable="true" />

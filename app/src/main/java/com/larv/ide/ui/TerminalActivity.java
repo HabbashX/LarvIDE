@@ -1,17 +1,19 @@
 package com.larv.ide.ui;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.FrameLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.larv.ide.R;
 import com.larv.ide.ui.fragment.TerminalFragment;
 
 import java.io.File;
 
+/**
+ * Full-screen, real Linux terminal: tabs, extra-key bar, pinch zoom and the
+ * same PTY-backed shell as the bottom panel, with the whole screen to work in.
+ */
 public class TerminalActivity extends AppCompatActivity {
 
     public static final String EXTRA_WORKDIR = "workdir";

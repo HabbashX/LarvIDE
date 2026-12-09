@@ -121,6 +121,9 @@ final class MainMenuController {
         } else if (itemId == R.id.menu_toggle_terminal) {
             activity.toggleBottomWindow();
             return true;
+        } else if (itemId == R.id.menu_fullscreen_terminal) {
+            activity.openFullscreenTerminal();
+            return true;
         } else if (itemId == R.id.menu_expand_editor) {
             activity.toggleMaximizeEditor();
             return true;
