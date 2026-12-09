@@ -1431,6 +1431,13 @@ public class MainActivity extends AppCompatActivity
         }
     }
 
+    /** Tell the language server that a document was saved to disk. */
+    void notifyLanguageServerSaved(String filePath) {
+        if (lspManager == null || filePath == null || filePath.isEmpty()) return;
+        String lang = lspLangFor(filePath);
+        if (lang != null) lspManager.save(lang, filePath);
+    }
+
     /** Start/stop optional language servers and open the active file. */
     void syncLanguageServers() {
         if (lspManager == null) return;
@@ -1494,15 +1501,13 @@ public class MainActivity extends AppCompatActivity
     }
 
     void clearProblems() {
+        // Compiler and inspection results are stale after an edit; language
+        // server diagnostics are kept because the server only republishes
+        // them when the document changes.
         compilerDiagnostics.clear();
         inspectionDiagnostics.clear();
-        lspDiagnostics.clear();
-        lspDiagnosticsByFile.clear();
         if (inspectionManager != null) inspectionManager.cancelPending();
-        if (editorFragment != null) editorFragment.clearDiagnostics();
-        if (bottomPanelAdapter != null) {
-            bottomPanelAdapter.getErrorsFragment().setErrors(new ArrayList<>());
-        }
+        refreshProblems();
     }
 
     @Override

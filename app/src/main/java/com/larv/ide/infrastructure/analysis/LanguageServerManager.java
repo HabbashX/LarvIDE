@@ -127,6 +127,10 @@ public final class LanguageServerManager {
         if (statusCallback != null) {
             statusCallback.onStatus(server != null ? server.lang : "", state, detail);
         }
+        // Also goes to the persistent log (Settings → Logs) so a server that
+        // will not start can be diagnosed after the fact.
+        com.larv.ide.infrastructure.logging.AppLog.i("LangServer",
+            (server != null ? server.lang : "?") + " " + state + ": " + detail);
     }
 
     public static boolean warningAccepted(SharedPreferences prefs) {
@@ -389,48 +393,96 @@ public final class LanguageServerManager {
         return caps;
     }
 
-    /** Send didOpen for the active file, closing the previous one if needed. */
+    /**
+     * Send didOpen for the active file, closing the previous one if needed.
+     *
+     * <p>Safe to call before the server is attached or ready: the latest file
+     * and content are remembered and the didOpen is sent as soon as the
+     * initialize handshake completes. Without this, a didOpen racing with the
+     * server start was dropped and every later didChange was ignored because
+     * no document was open on the server.</p>
+     */
     public void open(String lang, String file, String content) {
         Server server = servers.get(lang);
-        if (server == null || !server.running) return;
+        if (server == null) return;
         executor.execute(() -> {
-            String uri = fileUri(new File(file));
-            if (server.activeUri != null && !server.activeUri.equals(uri)) {
-                sendNotification(server, "textDocument/didClose", closeParams(server.activeUri));
-            }
-            server.activeUri = uri;
-            server.versions.put(uri, 1);
-            JsonObject textDocument = new JsonObject();
-            textDocument.addProperty("uri", uri);
-            textDocument.addProperty("languageId", LspProvider.languageIdFor(lang));
-            textDocument.addProperty("version", 1);
-            textDocument.addProperty("text", content == null ? "" : content);
-            JsonObject params = new JsonObject();
-            params.add("textDocument", textDocument);
-            sendNotification(server, "textDocument/didOpen", params);
+            server.pendingFile = file;
+            server.pendingContent = content;
+            if (server.running && server.ready) openNow(server, lang, file, content);
         });
     }
 
     public void change(String lang, String file, String content) {
         Server server = servers.get(lang);
-        if (server == null || !server.running) return;
+        if (server == null) return;
         executor.execute(() -> {
+            server.pendingFile = file;
+            server.pendingContent = content;
+            // Not ready yet: the didOpen sent after the handshake carries the
+            // newest content, so there is nothing to send now.
+            if (!server.running || !server.ready) return;
+            String uri = fileUri(new File(file));
+            if (!uri.equals(server.activeUri)) {
+                openNow(server, lang, file, content);
+                return;
+            }
+            sendDidChange(server, uri, content);
+        });
+    }
+
+    /** Tells a running server that a document was saved to disk. */
+    public void save(String lang, String file) {
+        Server server = servers.get(lang);
+        if (server == null) return;
+        executor.execute(() -> {
+            if (!server.running || !server.ready) return;
             String uri = fileUri(new File(file));
             if (!uri.equals(server.activeUri)) return;
-            int version = server.version(uri) + 1;
-            server.versions.put(uri, version);
-            JsonObject doc = new JsonObject();
-            doc.addProperty("uri", uri);
-            doc.addProperty("version", version);
-            JsonArray changes = new JsonArray();
-            JsonObject change = new JsonObject();
-            change.addProperty("text", content == null ? "" : content);
-            changes.add(change);
-            doc.add("contentChanges", changes);
+            JsonObject textDocument = new JsonObject();
+            textDocument.addProperty("uri", uri);
             JsonObject params = new JsonObject();
-            params.add("textDocument", doc);
-            sendNotification(server, "textDocument/didChange", params);
+            params.add("textDocument", textDocument);
+            sendNotification(server, "textDocument/didSave", params);
         });
+    }
+
+    /** didOpen (or didChange when already open) for the active document. */
+    private void openNow(Server server, String lang, String file, String content) {
+        String uri = fileUri(new File(file));
+        if (uri.equals(server.activeUri)) {
+            sendDidChange(server, uri, content);
+            return;
+        }
+        if (server.activeUri != null) {
+            sendNotification(server, "textDocument/didClose", closeParams(server.activeUri));
+            server.versions.remove(server.activeUri);
+        }
+        server.activeUri = uri;
+        server.versions.put(uri, 1);
+        JsonObject textDocument = new JsonObject();
+        textDocument.addProperty("uri", uri);
+        textDocument.addProperty("languageId", LspProvider.languageIdFor(lang));
+        textDocument.addProperty("version", 1);
+        textDocument.addProperty("text", content == null ? "" : content);
+        JsonObject params = new JsonObject();
+        params.add("textDocument", textDocument);
+        sendNotification(server, "textDocument/didOpen", params);
+    }
+
+    private void sendDidChange(Server server, String uri, String content) {
+        int version = server.version(uri) + 1;
+        server.versions.put(uri, version);
+        JsonObject doc = new JsonObject();
+        doc.addProperty("uri", uri);
+        doc.addProperty("version", version);
+        JsonArray changes = new JsonArray();
+        JsonObject change = new JsonObject();
+        change.addProperty("text", content == null ? "" : content);
+        changes.add(change);
+        doc.add("contentChanges", changes);
+        JsonObject params = new JsonObject();
+        params.add("textDocument", doc);
+        sendNotification(server, "textDocument/didChange", params);
     }
 
     /**
@@ -1133,7 +1185,11 @@ public final class LanguageServerManager {
         volatile boolean running;
         volatile boolean ready;
         int initializeId = -1;
-        String activeUri;
+        /** Document the server currently has open (null before the first didOpen). */
+        volatile String activeUri;
+        /** Latest file/content requested while the server was still starting. */
+        volatile String pendingFile;
+        volatile String pendingContent;
         final Map<String, Integer> versions = new HashMap<>();
         final AtomicInteger ids = new AtomicInteger(1);
         final Deque<JsonObject> queued = new ArrayDeque<>();
@@ -1231,6 +1287,15 @@ public final class LanguageServerManager {
                         sendNotification(this, "initialized", new JsonObject());
                         flushQueued();
                         notifyStatus(this, STATE_READY, "Language server ready");
+                        // Open whatever file was requested while starting, with
+                        // its newest content, so diagnostics begin immediately.
+                        executor.execute(() -> {
+                            String file = pendingFile;
+                            if (running && ready && file != null
+                                && !fileUri(new File(file)).equals(activeUri)) {
+                                openNow(this, lang, file, pendingContent);
+                            }
+                        });
                     } else {
                         String error = obj.has("error") ? obj.get("error").toString() : null;
                         deliverResponse(id,

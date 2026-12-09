@@ -209,6 +209,7 @@ final class EditorTabsController {
                             activity.statusText.setText("Saved: " + file.getName());
                             // Keep symbols in sync without a re-scan.
                             activity.projectIndexer.indexFile(openFile);
+                            activity.notifyLanguageServerSaved(filePath);
                         }
                         @Override
                         public void onError(String error) {
@@ -232,6 +233,7 @@ final class EditorTabsController {
                         public void onSuccess(File file) {
                             openFile.setModified(false);
                             activity.runOnUiThread(() -> updateTabModified(filePath, false));
+                            activity.notifyLanguageServerSaved(filePath);
                         }
                         @Override
                         public void onError(String error) {
@@ -254,6 +256,7 @@ final class EditorTabsController {
                         public void onSuccess(File file) {
                             openFile.setModified(false);
                             activity.runOnUiThread(() -> updateTabModified(filePath, false));
+                            activity.notifyLanguageServerSaved(filePath);
                         }
                         @Override
                         public void onError(String error) {
@@ -274,6 +277,7 @@ final class EditorTabsController {
                         java.nio.charset.StandardCharsets.UTF_8));
                     openFile.setModified(false);
                     updateTabModified(openFile.getFilePath(), false);
+                    activity.notifyLanguageServerSaved(openFile.getFilePath());
                 } catch (IOException e) {
                     android.util.Log.w(MainActivity.TAG,
                         "Auto-save failed for " + file.getAbsolutePath(), e);
@@ -292,6 +296,7 @@ final class EditorTabsController {
                     fos.write(openFile.getContent().getBytes(
                         java.nio.charset.StandardCharsets.UTF_8));
                     openFile.setModified(false);
+                    activity.notifyLanguageServerSaved(openFile.getFilePath());
                 } catch (IOException e) {
                     android.util.Log.w(MainActivity.TAG,
                         "Auto-save failed for " + file.getAbsolutePath(), e);
