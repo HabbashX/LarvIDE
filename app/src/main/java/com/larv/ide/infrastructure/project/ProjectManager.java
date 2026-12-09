@@ -579,6 +579,10 @@ public class ProjectManager {
 
             boolean renamed = file.renameTo(newFile);
             if (renamed) {
+                if (fileIO != null) {
+                    fileIO.invalidate(file.getAbsolutePath());
+                    fileIO.invalidate(newFile.getAbsolutePath());
+                }
                 if (callback != null) callback.onSuccess(newFile);
             } else {
                 if (callback != null) callback.onError("Failed to rename");
@@ -621,6 +625,10 @@ public class ProjectManager {
                     return;
                 }
                 if (source.renameTo(dest)) {
+                    if (fileIO != null) {
+                        fileIO.invalidate(source.getAbsolutePath());
+                        fileIO.invalidate(dest.getAbsolutePath());
+                    }
                     if (callback != null) callback.onSuccess(dest);
                 } else {
                     if (callback != null) callback.onError("Failed to move");

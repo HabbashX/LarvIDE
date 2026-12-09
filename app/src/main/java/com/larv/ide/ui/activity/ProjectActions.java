@@ -185,12 +185,63 @@ final class ProjectActions {
             showRenameDialog(node);
             return true;
         });
+        popup.getMenu().add("Move to folder…").setOnMenuItemClickListener(item -> {
+            showMoveDialog(node);
+            return true;
+        });
         popup.getMenu().add("Delete").setOnMenuItemClickListener(item -> {
             confirmDelete(node);
             return true;
         });
 
         popup.show();
+    }
+
+    /** Folder picker fallback for phones where dragging files is awkward. */
+    private void showMoveDialog(FileNode node) {
+        if (activity.currentProject == null) return;
+        File root = activity.currentProject.getRootDir();
+        List<File> folders = new ArrayList<>();
+        folders.add(root);
+        collectFolders(root, folders, 200);
+        // Don't offer the project's managed config folder as a drop target.
+        List<String> labels = new ArrayList<>();
+        List<File> choices = new ArrayList<>();
+        for (File folder : folders) {
+            if (folder.getName().equals("larv_config")) continue;
+            String relative;
+            try {
+                relative = root.toPath().relativize(folder.toPath()).toString();
+            } catch (Exception e) {
+                relative = folder.getName();
+            }
+            choices.add(folder);
+            labels.add(relative.isEmpty() ? ". (project root)" : relative);
+        }
+        new AlertDialog.Builder(activity)
+            .setTitle("Move " + node.getName())
+            .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                if (which < 0 || which >= choices.size()) return;
+                activity.fileTreeDrag.moveFileNode(node, choices.get(which));
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private static void collectFolders(File dir, List<File> out, int limit) {
+        if (dir == null || out.size() >= limit || !dir.isDirectory()) return;
+        File[] children = dir.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            if (out.size() >= limit) return;
+            if (!child.isDirectory()) continue;
+            String name = child.getName();
+            if (name.startsWith(".") || name.equals("build") || name.equals("larv_config")) {
+                continue;
+            }
+            out.add(child);
+            collectFolders(child, out, limit);
+        }
     }
 
     private void showRenameDialog(FileNode node) {
@@ -205,11 +256,16 @@ final class ProjectActions {
         builder.setPositiveButton("Rename", (dialog, which) -> {
             String newName = input.getText().toString().trim();
             if (!newName.isEmpty() && !newName.equals(node.getName())) {
+                String oldPath = new File(node.getPath()).getAbsolutePath();
                 activity.projectManager.renameFile(new File(node.getPath()), newName,
                     new ProjectManager.OnFileOperationCallback() {
                         @Override
                         public void onSuccess(File file) {
-                            activity.projectManager.refreshFileTree();
+                            activity.fileTreeDrag.updateOpenFilesAfterMove(
+                                oldPath, file.getAbsolutePath());
+                            activity.projectManager.invalidateFileCache(oldPath);
+                            activity.projectManager.invalidateFileCache(file.getAbsolutePath());
+                            activity.runOnUiThread(() -> activity.projectManager.refreshFileTree());
                         }
                         @Override
                         public void onError(String error) {

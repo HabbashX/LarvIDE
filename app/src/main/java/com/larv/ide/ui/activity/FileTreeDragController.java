@@ -101,6 +101,14 @@ final class FileTreeDragController {
         }
     }
 
+    /** Menu-driven move (works on phones where dragging is awkward). */
+    void moveFileNode(FileNode source, File targetDir) {
+        if (source == null || targetDir == null) return;
+        FileNode target = new FileNode(targetDir.getName(), targetDir.getAbsolutePath(),
+            FileNode.Type.DIRECTORY);
+        performFileMove(source, target);
+    }
+
     private void performFileMove(FileNode source, FileNode targetDir) {
         activity.projectManager.moveFile(
             new File(source.getPath()), new File(targetDir.getPath()),
@@ -128,7 +136,7 @@ final class FileTreeDragController {
             });
     }
 
-    private void updateOpenFilesAfterMove(String oldPath, String newPath) {
+    void updateOpenFilesAfterMove(String oldPath, String newPath) {
         for (int i = 0; i < activity.openFiles.size(); i++) {
             OpenFile f = activity.openFiles.get(i);
             String fp = f.getFilePath();

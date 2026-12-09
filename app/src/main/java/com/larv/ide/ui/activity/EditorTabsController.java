@@ -70,6 +70,45 @@ final class EditorTabsController {
         });
     }
 
+    /**
+     * Reload a file whose on-disk content changed outside the in-memory editor
+     * (project configuration, agent edits, restores). An already-open tab is
+     * updated in place; a closed tab is opened.
+     */
+    void reloadFileInEditor(@NonNull File file) {
+        String filePath = file.getAbsolutePath();
+        OpenFile existing = activity.findOpenFile(filePath);
+        if (existing == null) {
+            openFileInEditor(file);
+            return;
+        }
+        activity.projectManager.invalidateFileCache(filePath);
+        activity.projectManager.readFile(file, new ProjectManager.OnFileReadCallback() {
+            @Override
+            public void onContent(String content) {
+                activity.runOnUiThread(() -> {
+                    existing.setContent(content);
+                    existing.setModified(false);
+                    int index = activity.openFiles.indexOf(existing);
+                    if (index >= 0) updateTabModified(filePath, false);
+                    if (filePath.equals(activity.currentEditorFile)) {
+                        ensureEditorFragment();
+                        activity.editorFragment.setContent(filePath, content);
+                        activity.applyConfigFileMode(filePath);
+                    }
+                    activity.indexerExecutor.execute(() -> activity.projectIndexer.indexFile(existing));
+                    activity.runController.updateRunActionState(filePath, content);
+                });
+            }
+
+            @Override
+            public void onError(String error) {
+                activity.runOnUiThread(() ->
+                    Toast.makeText(activity, error, Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+
     void ensureEditorFragment() {
         if (activity.editorFragment == null) {
             activity.editorFragment = new com.larv.ide.ui.fragment.EditorFragment();
