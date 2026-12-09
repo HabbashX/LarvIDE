@@ -10,6 +10,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.larv.ide.infrastructure.completion.CompletionItem;
 import com.larv.ide.infrastructure.model.Diagnostic;
+import com.larv.ide.infrastructure.run.backend.ExecRequest;
 import com.larv.ide.infrastructure.run.backend.embedded.EmbeddedLinuxBackend;
 
 import java.io.BufferedOutputStream;
@@ -124,13 +125,15 @@ public final class LanguageServerManager {
     }
 
     private void notifyStatus(Server server, String state, String detail) {
+        String lang = server != null ? server.lang : "?";
         if (statusCallback != null) {
             statusCallback.onStatus(server != null ? server.lang : "", state, detail);
         }
-        // Also goes to the persistent log (Settings → Logs) so a server that
-        // will not start can be diagnosed after the fact.
+        // Mirrored to logcat and the persistent log (Settings → Logs) so a
+        // server that will not start can be diagnosed after the fact.
+        Log.i(TAG, lang + " " + state + ": " + detail);
         com.larv.ide.infrastructure.logging.AppLog.i("LangServer",
-            (server != null ? server.lang : "?") + " " + state + ": " + detail);
+            lang + " " + state + ": " + detail);
     }
 
     public static boolean warningAccepted(SharedPreferences prefs) {
@@ -155,9 +158,10 @@ public final class LanguageServerManager {
     }
 
     /**
-     * Applies the project's LSP policy. With a project config the allowlist
-     * wins over the global Settings toggles, so one project never runs more
-     * servers than it declared (critical on low-end devices).
+     * Applies the project's LSP policy. A non-empty project allowlist wins
+     * over the global Settings toggles, so one project never runs more servers
+     * than it declared (critical on low-end devices). An empty allowlist means
+     * "nothing pinned": the global toggles decide.
      */
     public void setProjectPolicy(java.util.Collection<String> servers, int maxServers) {
         this.projectServers = servers == null ? null
@@ -168,7 +172,9 @@ public final class LanguageServerManager {
     /** Effective enablement: project allowlist first, then global settings. */
     public boolean isProjectEnabled(String lang) {
         if (lang == null) return false;
-        if (projectServers != null) return projectServers.contains(lang);
+        if (projectServers != null && !projectServers.isEmpty()) {
+            return projectServers.contains(lang);
+        }
         return isEnabled(prefs, lang);
     }
 
@@ -215,7 +221,7 @@ public final class LanguageServerManager {
                     server.running, server.ready));
                 continue;
             }
-            boolean enabled = projectServers != null
+            boolean enabled = projectServers != null && !projectServers.isEmpty()
                 ? projectServers.contains(provider.id)
                 : prefs != null && isEnabled(prefs, provider.id);
             if (enabled) {
@@ -236,7 +242,7 @@ public final class LanguageServerManager {
     private int runningCount() {
         int count = 0;
         for (Server server : servers.values()) {
-            if (server.running) count++;
+            if (server.running || server.starting) count++;
         }
         return count;
     }
@@ -264,7 +270,7 @@ public final class LanguageServerManager {
                 if (server != null) {
                     stop(lang);
                 }
-            } else if (server == null || !server.running) {
+            } else if (server == null || (!server.running && !server.starting)) {
                 if (maxServers > 0 && runningCount() >= maxServers) continue;
                 start(lang);
             }
@@ -274,13 +280,35 @@ public final class LanguageServerManager {
     private void start(String lang) {
         if (!isProjectEnabled(lang)) return;
         if (maxServers > 0 && runningCount() >= maxServers) return;
-        final Server server = new Server(lang);
-        servers.put(lang, server);
+        final Server server;
+        synchronized (servers) {
+            Server existing = servers.get(lang);
+            // Never spawn a second process for a language that is already up
+            // or still starting: two jdtls instances would fight over the
+            // same workspace and one of them would fail.
+            if (existing != null && (existing.running || existing.starting)) return;
+            server = new Server(lang);
+            server.starting = true;
+            servers.put(lang, server);
+        }
         notifyStatus(server, STATE_STARTING, "Launching " + lang + " language server");
         executor.execute(() -> {
             try {
                 String command = commandFor(prefs, lang);
-                String[] argv = command.trim().split("\\s+");
+                String trimmed = command == null ? "" : command.trim();
+                if (trimmed.isEmpty()) {
+                    notifyStartFailure(lang, "No command configured");
+                    return;
+                }
+                String[] argv = trimmed.split("\\s+");
+                String executable = argv[0];
+                if (!commandAvailable(executable, rootPath)) {
+                    String hint = indexOf(lang) >= 0 ? PACKAGES[indexOf(lang)] : lang;
+                    String message = "'" + executable + "' not found. "
+                        + "Install '" + hint + "' first.";
+                    notifyStartFailure(lang, message);
+                    return;
+                }
                 Process proc = backend.openLanguageServerProcess(
                     java.util.Arrays.asList(argv), rootPath);
                 server.attach(proc);
@@ -317,6 +345,14 @@ public final class LanguageServerManager {
                 server.ready = false;
                 notifyStatus(server, STATE_FAILED, String.valueOf(e.getMessage()));
                 notifyStartFailure(lang, e.getMessage());
+            } finally {
+                server.starting = false;
+                if (!server.running) {
+                    // Let the next sync retry instead of keeping a dead entry.
+                    synchronized (servers) {
+                        if (servers.get(lang) == server) servers.remove(lang);
+                    }
+                }
             }
         });
     }
@@ -477,6 +513,7 @@ public final class LanguageServerManager {
         JsonObject params = new JsonObject();
         params.add("textDocument", textDocument);
         sendNotification(server, "textDocument/didOpen", params);
+        Log.d(TAG, lang + " didOpen " + uri);
     }
 
     private void sendDidChange(Server server, String uri, String content) {
@@ -1141,6 +1178,26 @@ public final class LanguageServerManager {
         t.start();
     }
 
+    /** True when the first command word resolves to an executable inside Linux. */
+    private boolean commandAvailable(String executable, String workdir) {
+        if (executable == null || executable.trim().isEmpty()) return false;
+        try {
+            int status = backend.executeCapture(
+                new ExecRequest(
+                    java.util.Arrays.asList("bash", "-c",
+                        "command -v \"$1\" >/dev/null 2>&1", "larv-check", executable),
+                    workdir, false),
+                new EmbeddedLinuxBackend.OutputSink() {
+                    @Override public void onStdout(byte[] data, int len) { }
+                    @Override public void onStderr(byte[] data, int len) { }
+                    @Override public void onExit(int code) { }
+                });
+            return status == 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void notifyStartFailure(String lang, String message) {
         if (callback == null) return;
         notifyStatus(servers.get(lang), STATE_FAILED, String.valueOf(message));
@@ -1158,12 +1215,19 @@ public final class LanguageServerManager {
     }
 
     public void stop(String lang) {
-        Server server = servers.remove(lang);
+        Server server;
+        synchronized (servers) {
+            server = servers.remove(lang);
+        }
         if (server != null) server.shutdown();
     }
 
     public void stopAll() {
-        for (String lang : new ArrayList<>(servers.keySet())) stop(lang);
+        java.util.List<String> langs;
+        synchronized (servers) {
+            langs = new ArrayList<>(servers.keySet());
+        }
+        for (String lang : langs) stop(lang);
     }
 
     private static String fileUri(File file) {
@@ -1194,6 +1258,8 @@ public final class LanguageServerManager {
         DataInputStream stdout;
         volatile boolean running;
         volatile boolean ready;
+        /** True between start() and the process being attached (or failing). */
+        volatile boolean starting;
         int initializeId = -1;
         /** Document the server currently has open (null before the first didOpen). */
         volatile String activeUri;
@@ -1349,6 +1415,7 @@ public final class LanguageServerManager {
                         result.add(new Diagnostic(path, line, column, message, sev));
                     }
                 }
+                Log.d(TAG, lang + ": " + result.size() + " diagnostics for " + pathOf(uri));
                 if (callback != null) callback.onDiagnostics(pathOf(uri), result);
             } catch (Exception e) {
                 Log.w(TAG, "bad LSP message for " + lang, e);

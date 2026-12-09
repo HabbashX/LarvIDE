@@ -31,7 +31,8 @@ public class EditorFragment extends Fragment {
         void onContentChange(String file, String content);
         void onCursorChange(int line, int column);
         void onCompletionsRequested(String file, int line, int column, String prefix,
-                                    String memberOf, int requestId, CompletionCallback callback);
+                                    String memberOf, String currentContent, int requestId,
+                                    CompletionCallback callback);
         String onImportCandidatesRequested(String className);
         void onEditorReady();
         /** Editor-initiated LSP action: definition, references, hover, symbols, rename. */
@@ -347,10 +348,12 @@ public class EditorFragment extends Fragment {
 
         @JavascriptInterface
         public void requestCompletions(String file, int line, int column, final int requestId,
-                                       final String prefix, final String memberOf) {
+                                       final String prefix, final String memberOf,
+                                       final String currentContent) {
             if (listener != null) {
                 listener.onCompletionsRequested(file, line, column,
-                    prefix == null ? "" : prefix, memberOf == null ? "" : memberOf, requestId,
+                    prefix == null ? "" : prefix, memberOf == null ? "" : memberOf,
+                    currentContent, requestId,
                     completions -> {
                         String json = GSON.toJson(completions);
                         postJs("window.__larvDeliverCompletions(" + requestId + "," + json + ");");

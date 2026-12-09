@@ -97,6 +97,24 @@ public final class LspStatusDialog {
                 texts.addView(command);
                 row.addView(texts);
 
+                if (!status.running && "java".equals(status.lang)) {
+                    TextView install = action(activity, "Install jdtls");
+                    install.setOnClickListener(v -> {
+                        com.larv.ide.infrastructure.packages.PackageCatalog.Entry entry =
+                            com.larv.ide.infrastructure.packages.PackageCatalog.byId("java-lsp");
+                        if (entry == null) return;
+                        com.larv.ide.infrastructure.install.DownloadService
+                            .maybeOfferBackgroundExemption(activity);
+                        com.larv.ide.infrastructure.install.PackageInstallManager.get(activity)
+                            .enqueue(entry.title, entry.packages, entry.command,
+                                entry.flagKey, entry.verifyBinary);
+                        android.widget.Toast.makeText(activity,
+                            "Installing Java language server in background…",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    });
+                    row.addView(install);
+                }
+
                 TextView restart = action(activity, status.running ? "Restart" : "Start");
                 restart.setOnClickListener(v -> {
                     manager.restart(status.lang);

@@ -618,8 +618,12 @@
                                 resolve({ suggestions: [] });
                             }
                         }, 1500);
+                        // Flush any pending debounced edit first, and also pass
+                        // the model snapshot directly: completion must see the
+                        // character that was just typed, not a stale OpenFile.
+                        flushPending();
                         window.LarvIDE.requestCompletions(currentFile, position.lineNumber,
-                            position.column, id, prefix, memberOf);
+                            position.column, id, prefix, memberOf, model.getValue());
                     });
                 }
             };

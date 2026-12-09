@@ -520,7 +520,7 @@ public class MainActivity extends AppCompatActivity
                 && com.larv.ide.infrastructure.projectconfig.ProjectConfigStore
                     .isConfigFile(new File(path))) {
                 projectManager.invalidateFileCache(path);
-                openFileInEditor(new File(path));
+                reloadFileInEditor(new File(path));
             }
         });
     }
@@ -1184,6 +1184,7 @@ public class MainActivity extends AppCompatActivity
             menuController::syncViewMenuState));
         menuBuild.setOnClickListener(v -> menuController.showMenuBarPopup(v, R.menu.menu_build, menuController::onMenuBarItemSelected, null));
         menuSettings.setOnClickListener(v -> menuController.showMenuBarPopup(v, R.menu.menu_settings, menuController::onMenuBarItemSelected, null));
+        findViewById(R.id.btnFullscreenTerminal).setOnClickListener(v -> openFullscreenTerminal());
         findViewById(R.id.menuAgent).setOnClickListener(v -> {
             android.content.Intent agent = new android.content.Intent(this,
                 com.larv.ide.ui.activity.AgentActivity.class);
@@ -1588,18 +1589,24 @@ public class MainActivity extends AppCompatActivity
 
     @Override
     public void onCompletionsRequested(String file, int line, int column, String prefix,
-                                       String memberOf, int requestId,
+                                       String memberOf, String currentContent, int requestId,
                                        @NonNull EditorFragment.CompletionCallback callback) {
         OpenFile openFile = findOpenFile(file);
-        String content = openFile != null ? openFile.getContent() : null;
+        String content = currentContent != null
+            ? currentContent
+            : openFile != null ? openFile.getContent() : null;
         completionManager.request(file, line, column, prefix, memberOf, content, indexerItems -> {
             String lang = lspLangFor(file);
+            // Same policy as diagnostics: the project allowlist (when it
+            // pins something) then the global Settings toggles.
             if (lang == null || lspManager == null
-                    || !com.larv.ide.infrastructure.analysis.LanguageServerManager
-                        .isEnabled(prefs, lang)) {
+                    || !lspManager.isProjectEnabled(lang)) {
                 callback.onCompletions(indexerItems);
                 return;
             }
+            // The completion itself must not race an older didChange: push the
+            // exact same snapshot to the server before asking it for items.
+            lspManager.change(lang, file, content == null ? "" : content);
             lspManager.requestCompletions(lang, file, line, column, lspItems -> {
                 if (lspItems.isEmpty()) {
                     callback.onCompletions(indexerItems);
@@ -1771,6 +1778,11 @@ public class MainActivity extends AppCompatActivity
 
     void openFileInEditor(@NonNull File file) {
         editorTabs.openFileInEditor(file);
+    }
+
+    /** Reload an already-open (or closed) file whose disk content changed. */
+    void reloadFileInEditor(@NonNull File file) {
+        editorTabs.reloadFileInEditor(file);
     }
 
     /** Root of the open project, or null (public for fragments). */

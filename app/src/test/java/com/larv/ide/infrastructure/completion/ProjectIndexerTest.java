@@ -24,6 +24,24 @@ public class ProjectIndexerTest {
         assertTrue(has(python, "def"));
     }
 
+    @Test
+    public void removedLocalDoesNotLingerInLiveCompletions() {
+        ProjectIndexer indexer = new ProjectIndexer();
+        String java = "class T {\n    void m() {\n        loc\n    }\n}\n";
+        List<CompletionItem> items = indexer.getCompletions("loc", "/t/T.java", 3, 9,
+            null, java);
+        assertFalse(has(items, "localValue"));
+
+        String withLocal = "class T {\n    void m() {\n        int localValue = 1;\n"
+            + "        loc\n    }\n}\n";
+        assertTrue(has(indexer.getCompletions("loc", "/t/T.java", 4, 9, null,
+            withLocal), "localValue"));
+
+        // Same request against newest snapshot: no cached completion result.
+        assertFalse(has(indexer.getCompletions("loc", "/t/T.java", 3, 9, null,
+            java), "localValue"));
+    }
+
     private static boolean has(List<CompletionItem> items, String label) {
         for (CompletionItem i : items) {
             if (label.equals(i.getLabel())) return true;
