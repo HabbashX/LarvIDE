@@ -5,7 +5,6 @@ import android.app.Dialog;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.PorterDuff;
-import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.DisplayMetrics;
@@ -587,29 +586,24 @@ public class SettingsDialog {
      * Category tree
      * ========================================================================= */
 
-    /** One row of the IntelliJ-style settings tree. */
+    /**
+     * One row of the settings tree, drawn the way IntelliJ draws its
+     * Settings/Project Structure tree: compact height, no rounded pill, and a
+     * flat full-width selection in the IDE's selection colour. Parent rows are
+     * regular weight - only the selection communicates state.
+     */
     private static LinearLayout treeRow(Activity activity, NavNode node, int depth,
                                         boolean selected, boolean expanded, int accent,
                                         boolean searching) {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(activity, 30));
-        row.setPadding(dp(activity, 10) + depth * dp(activity, 14), dp(activity, 5),
-            dp(activity, 10), dp(activity, 5));
-        if (selected) {
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(ContextCompat.getColor(activity, R.color.settings_selection));
-            bg.setCornerRadius(dp(activity, 6));
-            row.setBackground(bg);
-            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rowLp.setMargins(dp(activity, 6), dp(activity, 1),
-                dp(activity, 6), dp(activity, 1));
-            row.setLayoutParams(rowLp);
-        } else {
-            row.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        }
+        row.setMinimumHeight(dp(activity, 26));
+        row.setPadding(dp(activity, 12) + depth * dp(activity, 12), dp(activity, 3),
+            dp(activity, 10), dp(activity, 3));
+        row.setBackgroundColor(selected
+            ? ContextCompat.getColor(activity, R.color.settings_selection)
+            : android.graphics.Color.TRANSPARENT);
 
         if (node.isLeaf()) {
             View spacer = new View(activity);
@@ -628,12 +622,11 @@ public class SettingsDialog {
         TextView label = new TextView(activity);
         label.setText(node.label);
         label.setTextSize(13);
-        if (!node.isLeaf()) label.setTypeface(null, android.graphics.Typeface.BOLD);
         label.setTextColor(ContextCompat.getColor(activity,
             selected ? R.color.text_on_primary : R.color.text_primary));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.leftMargin = dp(activity, 8);
+        lp.leftMargin = dp(activity, 6);
         label.setLayoutParams(lp);
         label.setMaxLines(1);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -723,10 +716,9 @@ public class SettingsDialog {
         final String savedAccent = prefs.getString("appAccent", "blue");
         final String[] accentKeys = {"blue", "purple", "green", "orange", "pink", "cyan", "custom"};
         final String[] accentNames = {"Blue", "Purple", "Green", "Orange", "Pink", "Cyan", "Custom"};
-        pane.addView(label(activity, "Accent color"));
         final Spinner accentSpinner = spinner(activity, accentNames,
                 Math.max(0, java.util.Arrays.asList(accentKeys).indexOf(savedAccent)));
-        pane.addView(accentSpinner);
+        pane.addView(formRow(activity, "Accent color", accentSpinner));
 
         final EditText customAccent = new EditText(activity);
         customAccent.setHint("#RRGGBB");
@@ -763,7 +755,7 @@ public class SettingsDialog {
                 "Light", "Solarized Light"};
         final Spinner themeSpinner = spinner(activity, themeNames,
                 java.util.Arrays.asList(themeIds).indexOf(savedTheme));
-        pane.addView(themeSpinner);
+        pane.addView(formRow(activity, "Editor theme", themeSpinner));
 
         pane.addView(divider(activity));
         pane.addView(sectionTitle(activity, "Font"));
@@ -773,7 +765,7 @@ public class SettingsDialog {
                 "Monospace", "System sans-serif"};
         final Spinner familySpinner = spinner(activity, familyNames,
                 java.util.Arrays.asList(familyKeys).indexOf(savedFamily));
-        pane.addView(familySpinner);
+        pane.addView(formRow(activity, "Editor font", familySpinner));
 
         pane.setTag(new Object[]{accentSpinner, customAccent, themeSpinner, familySpinner,
                 themeIds, familyKeys});
@@ -857,12 +849,11 @@ public class SettingsDialog {
                 accent, PorterDuff.Mode.SRC_IN);
         fontSeek.getThumb().setColorFilter(
                 accent, PorterDuff.Mode.SRC_IN);
-        pane.addView(fontSeek);
 
         final TextView fontValue = new TextView(activity);
         fontValue.setText(savedFont + " pt");
-        fontValue.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
-        fontValue.setTextSize(13);
+        fontValue.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
+        fontValue.setTextSize(12);
         fontSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int value, boolean fromUser) {
                 fontValue.setText(value + " pt");
@@ -870,7 +861,15 @@ public class SettingsDialog {
             @Override public void onStartTrackingTouch(SeekBar sb) { }
             @Override public void onStopTrackingTouch(SeekBar sb) { }
         });
-        pane.addView(fontValue);
+        LinearLayout fontRow = new LinearLayout(activity);
+        fontRow.setOrientation(LinearLayout.HORIZONTAL);
+        fontRow.setGravity(Gravity.CENTER_VERTICAL);
+        fontRow.addView(fontSeek, new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        fontValue.setPadding(dp(activity, 8), 0, 0, 0);
+        fontRow.addView(fontValue, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        pane.addView(formRow(activity, "Font size", fontRow));
 
         pane.addView(divider(activity));
         pane.addView(sectionTitle(activity, "Tab Size"));
@@ -878,7 +877,7 @@ public class SettingsDialog {
         final int savedTab = prefs.getInt("editorTabSize", 4);
         final Spinner tabSpinner = spinner(activity, tabSizes,
                 Math.max(0, java.util.Arrays.asList(tabSizes).indexOf(String.valueOf(savedTab))));
-        pane.addView(tabSpinner);
+        pane.addView(formRow(activity, "Tab size", tabSpinner));
 
         pane.setTag(new Object[]{fontSeek, tabSpinner, prefs});
     }
@@ -921,20 +920,18 @@ public class SettingsDialog {
 
         pane.addView(divider(activity));
         pane.addView(sectionTitle(activity, "Thresholds"));
-        pane.addView(label(activity, "Maximum line length"));
         String[] lengths = {"80", "100", "120", "150"};
         int savedLength = prefs.getInt(prefix + "maxLineLength", 120);
         Spinner lengthSpinner = spinner(activity, lengths,
             Math.max(0, java.util.Arrays.asList(lengths).indexOf(String.valueOf(savedLength))));
-        pane.addView(lengthSpinner);
+        pane.addView(formRow(activity, "Maximum line length", lengthSpinner));
 
-        pane.addView(label(activity, "Show severities"));
         String[] severities = {"All", "Weak warnings and above", "Warnings and above", "Errors only"};
         String[] severityValues = {"INFO", "WEAK_WARNING", "WARNING", "ERROR"};
         String savedSeverity = prefs.getString(prefix + "minSeverity", "WEAK_WARNING");
         int severityIndex = java.util.Arrays.asList(severityValues).indexOf(savedSeverity);
         Spinner severitySpinner = spinner(activity, severities, Math.max(0, severityIndex));
-        pane.addView(severitySpinner);
+        pane.addView(formRow(activity, "Show severities", severitySpinner));
 
         pane.setTag(new Object[]{lengthSpinner, severitySpinner, severityValues});
     }
@@ -1033,12 +1030,11 @@ public class SettingsDialog {
                                        Callbacks callbacks,
                                        int accent) {
         pane.addView(sectionTitle(activity, "Java"));
-        pane.addView(label(activity, "Java language level"));
         final String[] levels = {"11", "16", "17"};
         final String savedLevel = prefs.getString("javaLevel", "16");
         final Spinner levelSpinner = spinner(activity, levels,
                 Math.max(0, java.util.Arrays.asList(levels).indexOf(savedLevel)));
-        pane.addView(levelSpinner);
+        pane.addView(formRow(activity, "Java language level", levelSpinner));
 
         pane.addView(divider(activity));
         // The section renders its own "Linux Environment" heading and status
@@ -1073,6 +1069,30 @@ public class SettingsDialog {
         label.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
         label.setPadding(0, dp(activity, 18), 0, dp(activity, 6));
         return label;
+    }
+
+    /**
+     * IntelliJ-style form row: label on the left, control on the right, one
+     * line per option instead of a full-width control under its label.
+     */
+    private static LinearLayout formRow(Activity activity, String labelText, View control) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(activity, 6), 0, dp(activity, 6));
+
+        TextView label = new TextView(activity);
+        label.setText(labelText);
+        label.setTextSize(13);
+        label.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
+        label.setLayoutParams(new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(label);
+
+        control.setLayoutParams(new LinearLayout.LayoutParams(
+            dp(activity, 168), ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addView(control);
+        return row;
     }
 
     private static TextView label(Activity activity, String text) {

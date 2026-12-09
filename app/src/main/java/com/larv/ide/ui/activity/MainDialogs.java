@@ -156,22 +156,63 @@ final class MainDialogs {
         android.widget.LinearLayout root = new android.widget.LinearLayout(activity);
         root.setOrientation(android.widget.LinearLayout.VERTICAL);
         int pad = dp(activity, 20);
-        root.setPadding(pad, dp(activity, 12), pad, dp(activity, 8));
+        root.setPadding(pad, dp(activity, 16), pad, dp(activity, 12));
         scroller.addView(root);
+
+        // ---- Header: icon tile, name, version, tagline ---------------------
+        android.widget.LinearLayout header = new android.widget.LinearLayout(activity);
+        header.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        android.widget.ImageView icon = new android.widget.ImageView(activity);
+        icon.setImageResource(R.drawable.ic_larvey);
+        icon.setPadding(dp(activity, 9), dp(activity, 9), dp(activity, 9), dp(activity, 9));
+        icon.setBackgroundResource(R.drawable.bg_welcome_icon);
+        header.addView(icon, new android.widget.LinearLayout.LayoutParams(
+            dp(activity, 52), dp(activity, 52)));
+
+        android.widget.LinearLayout headerText = new android.widget.LinearLayout(activity);
+        headerText.setOrientation(android.widget.LinearLayout.VERTICAL);
+        headerText.setPadding(dp(activity, 14), 0, 0, 0);
 
         android.widget.TextView title = new android.widget.TextView(activity);
         title.setText("Larv Code");
         title.setTextSize(22);
         title.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
         title.setTypeface(null, android.graphics.Typeface.BOLD);
-        root.addView(title);
+        headerText.addView(title);
 
         android.widget.TextView subtitle = new android.widget.TextView(activity);
-        subtitle.setText("A real-world code IDE for Android  ·  v" + version);
-        subtitle.setTextSize(12);
+        subtitle.setText("Version " + version + "  ·  com.larv.ide");
+        subtitle.setTextSize(11);
         subtitle.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
-        subtitle.setPadding(0, dp(activity, 2), 0, dp(activity, 12));
-        root.addView(subtitle);
+        subtitle.setPadding(0, dp(activity, 2), 0, 0);
+        headerText.addView(subtitle);
+
+        android.widget.TextView tagline = new android.widget.TextView(activity);
+        tagline.setText("A real-world code IDE for Android");
+        tagline.setTextSize(12);
+        tagline.setTextColor(accentColor);
+        tagline.setPadding(0, dp(activity, 3), 0, 0);
+        headerText.addView(tagline);
+
+        header.addView(headerText, new android.widget.LinearLayout.LayoutParams(
+            0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(header);
+
+        // ---- Capability chips ----------------------------------------------
+        android.widget.HorizontalScrollView chipScroll =
+            new android.widget.HorizontalScrollView(activity);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        android.widget.LinearLayout chips = new android.widget.LinearLayout(activity);
+        chips.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        chips.setPadding(0, dp(activity, 12), 0, dp(activity, 2));
+        for (String chip : new String[]{"Offline-first", "No account", "Monaco editor",
+                "Real terminal", "On-demand packages"}) {
+            chips.addView(createAboutChip(activity, chip));
+        }
+        chipScroll.addView(chips);
+        root.addView(chipScroll);
 
         root.addView(createAboutDivider(activity));
         root.addView(createAboutSectionTitle(activity, "Why Larv Code exists"));
@@ -187,16 +228,27 @@ final class MainDialogs {
             + "on demand from Packages, so the app stays small and works on 2 GB devices."));
 
         root.addView(createAboutSectionTitle(activity, "Developer"));
-        root.addView(createAboutBody(activity,
-            "Abd Allah Al Habbash (Habbash)\n"
-            + "Software engineer from Gaza · University of Palestine\n"
-            + "Designed, built and maintained independently."));
-        root.addView(createAboutLinkRow(activity, accentColor,
-            "Email: habbashx1@gmail.com", "mailto:habbashx1@gmail.com"));
-        root.addView(createAboutLinkRow(activity, accentColor,
-            "Phone / WhatsApp: +972 56 716 2449", "tel:+972567162449"));
-        root.addView(createAboutLinkRow(activity, accentColor,
-            "GitHub: github.com/HabbashX", "https://github.com/HabbashX"));
+        android.widget.LinearLayout devCard = createAboutCard(activity);
+        android.widget.TextView devName = new android.widget.TextView(activity);
+        devName.setText("Abd Allah Al Habbash (Habbash)");
+        devName.setTextSize(14);
+        devName.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
+        devName.setTypeface(null, android.graphics.Typeface.BOLD);
+        devCard.addView(devName);
+        android.widget.TextView devRole = new android.widget.TextView(activity);
+        devRole.setText("Software engineer from Gaza · University of Palestine\n"
+            + "Designed, built and maintained independently.");
+        devRole.setTextSize(12);
+        devRole.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
+        devRole.setPadding(0, dp(activity, 3), 0, dp(activity, 6));
+        devCard.addView(devRole);
+        devCard.addView(createAboutLinkRow(activity, accentColor,
+            "Email", "habbashx1@gmail.com", "mailto:habbashx1@gmail.com"));
+        devCard.addView(createAboutLinkRow(activity, accentColor,
+            "WhatsApp", "+972 56 716 2449", "tel:+972567162449"));
+        devCard.addView(createAboutLinkRow(activity, accentColor,
+            "GitHub", "github.com/HabbashX", "https://github.com/HabbashX"));
+        root.addView(devCard);
 
         root.addView(createAboutDivider(activity));
         root.addView(createAboutSectionTitle(activity, "Support Larv Code"));
@@ -482,10 +534,10 @@ final class MainDialogs {
     private static android.widget.TextView createAboutSectionTitle(Activity activity, String text) {
         android.widget.TextView tv = new android.widget.TextView(activity);
         tv.setText(text);
-        tv.setTextSize(13);
+        tv.setTextSize(12);
         tv.setTypeface(null, android.graphics.Typeface.BOLD);
         tv.setTextColor(ContextCompat.getColor(activity, R.color.text_primary));
-        tv.setPadding(0, dp(activity, 14), 0, dp(activity, 4));
+        tv.setPadding(0, dp(activity, 18), 0, dp(activity, 6));
         return tv;
     }
 
@@ -494,7 +546,7 @@ final class MainDialogs {
         tv.setText(text);
         tv.setTextSize(13);
         tv.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
-        tv.setLineSpacing(dp(activity, 2), 1.0f);
+        tv.setLineSpacing(dp(activity, 3), 1.0f);
         return tv;
     }
 
@@ -503,42 +555,85 @@ final class MainDialogs {
         v.setBackgroundColor(ContextCompat.getColor(activity, R.color.divider));
         android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 1));
-        lp.topMargin = dp(activity, 10);
+        lp.topMargin = dp(activity, 12);
         lp.bottomMargin = dp(activity, 4);
         v.setLayoutParams(lp);
         return v;
     }
 
+    /** Small rounded capability tag, matching the welcome screen chips. */
+    private static android.widget.TextView createAboutChip(Activity activity, String text) {
+        android.widget.TextView chip = new android.widget.TextView(activity);
+        chip.setText(text);
+        chip.setTextSize(10);
+        chip.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
+        chip.setBackgroundResource(R.drawable.bg_welcome_chip);
+        chip.setPadding(dp(activity, 10), dp(activity, 4),
+            dp(activity, 10), dp(activity, 4));
+        android.widget.LinearLayout.LayoutParams lp =
+            new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(activity, 6);
+        chip.setLayoutParams(lp);
+        return chip;
+    }
+
+    /** Rounded surface card used for the developer and support blocks. */
+    private static android.widget.LinearLayout createAboutCard(Activity activity) {
+        android.widget.LinearLayout card = new android.widget.LinearLayout(activity);
+        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+        card.setBackground(ContextCompat.getDrawable(activity, R.drawable.edittext_ide));
+        card.setPadding(dp(activity, 14), dp(activity, 12),
+            dp(activity, 14), dp(activity, 10));
+        android.widget.LinearLayout.LayoutParams lp =
+            new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(activity, 4);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
     private static android.widget.LinearLayout createAboutLinkRow(Activity activity,
                                                                   int accentColor,
-                                                                  String label, String url) {
+                                                                  String label, String value,
+                                                                  String url) {
         android.widget.LinearLayout row = new android.widget.LinearLayout(activity);
         row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(activity, 4), 0, dp(activity, 2));
+        row.setPadding(0, dp(activity, 6), 0, dp(activity, 2));
+
+        android.widget.TextView name = new android.widget.TextView(activity);
+        name.setText(label);
+        name.setTextSize(11);
+        name.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
+        name.setMinWidth(dp(activity, 72));
+        row.addView(name);
 
         android.widget.TextView tv = new android.widget.TextView(activity);
-        tv.setText(label);
-        tv.setTextSize(13);
+        tv.setText(value);
+        tv.setTextSize(12);
         tv.setTextColor(accentColor);
+        tv.setMaxLines(1);
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tv.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
             0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        tv.setOnClickListener(v -> {
+        row.addView(tv);
+
+        android.widget.TextView action = new android.widget.TextView(activity);
+        action.setText("->");
+        action.setTextSize(12);
+        action.setTextColor(accentColor);
+        action.setPadding(dp(activity, 8), 0, 0, 0);
+        row.addView(action);
+        row.setOnClickListener(v -> {
             try {
                 activity.startActivity(new android.content.Intent(
                     android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
             } catch (Exception ignored) {
             }
         });
-        row.addView(tv);
-
-        android.widget.TextView action = new android.widget.TextView(activity);
-        action.setText("->");
-        action.setTextSize(14);
-        action.setTextColor(accentColor);
-        action.setPadding(dp(activity, 8), 0, 0, 0);
-        row.addView(action);
-        row.setOnClickListener(v -> tv.performClick());
         row.setBackgroundResource(android.R.drawable.list_selector_background);
         return row;
     }
