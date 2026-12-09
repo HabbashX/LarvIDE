@@ -176,6 +176,9 @@ public final class DatabaseExplorerDialog {
         runSql(sql, true, output -> {
             results.setText(output.trim().isEmpty() ? "(no rows)" : output);
             setStatus("Done");
+            // CREATE/INSERT/UPDATE/DROP queries must refresh tables + results;
+            // SELECT just reloads the list harmlessly on the same worker.
+            loadTables();
         });
     }
 
