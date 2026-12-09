@@ -38,6 +38,8 @@
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
+        <!-- Dialogs must use the same font as the rest of the IDE. -->
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
         <item name="android:windowBackground">@drawable/dialog_background</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.LarvIDE.DialogButton.Positive</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.LarvIDE.DialogButton</item>
@@ -53,6 +55,7 @@
         <item name="colorError">@color/error</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
         <item name="android:windowBackground">@drawable/dialog_background</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.LarvIDE.DialogButton.Positive</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.LarvIDE.DialogButton</item>
