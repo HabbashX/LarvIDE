@@ -313,6 +313,9 @@ public class TerminalFragment extends Fragment {
         if (tabs.isEmpty()) openSession(requestedWorkdir);
         if (tabs.isEmpty()) return;
         write(command + "\n");
+        // WebView-like embedders can coalesce output; explicitly repaint after
+        // injecting a command so output appears immediately.
+        if (terminalView != null) terminalView.post(terminalView::onScreenUpdated);
         focusTerminal();
     }
 
@@ -461,6 +464,24 @@ public class TerminalFragment extends Fragment {
         plus.setPadding(pad, pad / 2, pad, pad / 2);
         plus.setOnClickListener(v -> newTab(null));
         tabStrip.addView(plus);
+
+        TextView fullscreen = new TextView(requireContext());
+        fullscreen.setText("Full screen");
+        fullscreen.setTextSize(11);
+        fullscreen.setTextColor(accent);
+        fullscreen.setPadding(pad, pad / 2, pad, pad / 2);
+        fullscreen.setOnClickListener(v -> {
+            android.content.Intent intent = new android.content.Intent(
+                requireContext(), com.larv.ide.ui.TerminalActivity.class);
+            File workdir = lastWorkdir != null && lastWorkdir.isDirectory()
+                ? lastWorkdir : requestedWorkdir;
+            if (workdir != null) {
+                intent.putExtra(com.larv.ide.ui.TerminalActivity.EXTRA_WORKDIR,
+                    workdir.getAbsolutePath());
+            }
+            startActivity(intent);
+        });
+        tabStrip.addView(fullscreen);
     }
 
     private void focusTerminal() {
