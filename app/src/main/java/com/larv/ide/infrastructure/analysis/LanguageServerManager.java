@@ -196,21 +196,31 @@ public final class LanguageServerManager {
         }
     }
 
-    /** Every server the manager knows about, running or not, sorted by title. */
+    /**
+     * Every server that is running or enabled for this project, sorted by
+     * title. Enabled-but-not-started servers appear as {@code Stopped}, so the
+     * status panel can answer "is it attached or not" even before a start.
+     */
     public List<Status> statuses() {
         List<Status> out = new ArrayList<>();
-        List<String> langs;
-        synchronized (servers) {
-            langs = new ArrayList<>(servers.keySet());
-        }
-        for (String lang : langs) {
-            Server server = servers.get(lang);
-            if (server == null) continue;
-            LspProvider provider = LspProvider.byId(lang);
-            out.add(new Status(lang,
-                provider == null ? lang : provider.title,
-                prefs == null ? "" : commandFor(prefs, lang),
-                server.running, server.ready));
+        for (LspProvider provider : LspProvider.all()) {
+            Server server;
+            synchronized (servers) {
+                server = servers.get(provider.id);
+            }
+            String command = prefs == null
+                ? provider.command : commandFor(prefs, provider.id);
+            if (server != null) {
+                out.add(new Status(provider.id, provider.title, command,
+                    server.running, server.ready));
+                continue;
+            }
+            boolean enabled = projectServers != null
+                ? projectServers.contains(provider.id)
+                : prefs != null && isEnabled(prefs, provider.id);
+            if (enabled) {
+                out.add(new Status(provider.id, provider.title, command, false, false));
+            }
         }
         out.sort((a, b) -> a.title.compareToIgnoreCase(b.title));
         return out;

@@ -61,7 +61,7 @@ public final class LspStatusDialog {
             List<LanguageServerManager.Status> statuses = manager.statuses();
             if (statuses.isEmpty()) {
                 TextView none = new TextView(activity);
-                none.setText("No language server is running.\n\nEnable one in Settings → "
+                none.setText("No language server is enabled.\n\nEnable one in Settings → "
                     + "Language Servers or pin it in the project configuration.");
                 none.setTextSize(12);
                 none.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
@@ -97,19 +97,21 @@ public final class LspStatusDialog {
                 texts.addView(command);
                 row.addView(texts);
 
-                TextView restart = action(activity, "Restart");
+                TextView restart = action(activity, status.running ? "Restart" : "Start");
                 restart.setOnClickListener(v -> {
                     manager.restart(status.lang);
                     render[0].run();
                 });
                 row.addView(restart);
 
-                TextView stop = action(activity, "Stop");
-                stop.setOnClickListener(v -> {
-                    manager.stop(status.lang);
-                    render[0].run();
-                });
-                row.addView(stop);
+                if (status.running) {
+                    TextView stop = action(activity, "Stop");
+                    stop.setOnClickListener(v -> {
+                        manager.stop(status.lang);
+                        render[0].run();
+                    });
+                    row.addView(stop);
+                }
 
                 list.addView(row);
             }

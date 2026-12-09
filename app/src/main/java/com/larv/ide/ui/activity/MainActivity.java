@@ -1076,13 +1076,21 @@ public class MainActivity extends AppCompatActivity
         if (statusLsp == null || lspManager == null) return;
         int running = 0;
         int ready = 0;
+        int listed = 0;
         for (com.larv.ide.infrastructure.analysis.LanguageServerManager.Status status
                 : lspManager.statuses()) {
+            listed++;
             if (status.running) running++;
             if (status.ready) ready++;
         }
-        statusLsp.setVisibility(running > 0 ? View.VISIBLE : View.GONE);
-        statusLsp.setText(running == ready ? "LSP " + running : "LSP " + ready + "/" + running);
+        // Shown as soon as a server is enabled or running, so the panel can be
+        // found even when nothing is attached yet.
+        statusLsp.setVisibility(listed > 0 ? View.VISIBLE : View.GONE);
+        String text;
+        if (running == 0) text = "LSP 0";
+        else if (running == ready) text = "LSP " + running;
+        else text = "LSP " + ready + "/" + running;
+        statusLsp.setText(text);
         statusLsp.setTextColor(ContextCompat.getColor(this,
             running > ready ? R.color.warning : R.color.text_secondary));
     }
