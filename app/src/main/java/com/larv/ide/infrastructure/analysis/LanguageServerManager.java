@@ -1260,6 +1260,9 @@ public final class LanguageServerManager {
         volatile boolean ready;
         /** True between start() and the process being attached (or failing). */
         volatile boolean starting;
+        volatile boolean stopRequested;
+        /** First process failure before ready, for an honest LSP panel. */
+        volatile String startupError;
         int initializeId = -1;
         /** Document the server currently has open (null before the first didOpen). */
         volatile String activeUri;
@@ -1287,7 +1290,9 @@ public final class LanguageServerManager {
 
         synchronized void send(JsonObject message) {
             try {
-                writeFrame(stdin, gson.toJson(message));
+                String json = gson.toJson(message);
+                Log.d(TAG, lang + " >> " + json);
+                writeFrame(stdin, json);
             } catch (Exception e) {
                 Log.w(TAG, "send failed for " + lang, e);
                 running = false;
@@ -1314,6 +1319,7 @@ public final class LanguageServerManager {
         }
 
         void readLoop() {
+            boolean wasReady = ready;
             try {
                 String line;
                 while (running && (line = stdout.readLine()) != null) {
@@ -1324,14 +1330,28 @@ public final class LanguageServerManager {
                     while ((line = stdout.readLine()) != null && !line.isEmpty()) { }
                     byte[] body = new byte[length];
                     stdout.readFully(body);
-                    handle(new String(body, StandardCharsets.UTF_8));
+                    String json = new String(body, StandardCharsets.UTF_8);
+                    Log.d(TAG, lang + " << " + json);
+                    handle(json);
                 }
             } catch (Exception e) {
                 if (running) Log.w(TAG, "LSP read ended for " + lang, e);
+                if (!wasReady && startupError == null) {
+                    startupError = e.getMessage();
+                }
             } finally {
+                boolean wasRunning = running;
+                boolean exitedReady = ready;
                 running = false;
                 ready = false;
-                notifyStatus(this, STATE_STOPPED, "Language server stopped");
+                if (!wasReady && !exitedReady && !stopRequested && wasRunning) {
+                    String message = startupError == null
+                        ? "server exited before initialize"
+                        : startupError;
+                    notifyStatus(this, STATE_FAILED, message);
+                } else {
+                    notifyStatus(this, STATE_STOPPED, "Language server stopped");
+                }
             }
         }
 
@@ -1443,6 +1463,7 @@ public final class LanguageServerManager {
         }
 
         void shutdown() {
+            stopRequested = true;
             running = false;
             ready = false;
             queued.clear();

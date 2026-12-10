@@ -31,7 +31,10 @@ public class JdtlsSetupTest {
     public void launcherStartsTheEquinoxServerInStdioMode() {
         String script = JdtlsSetup.launcherScript();
         assertTrue(script.contains("org.eclipse.equinox.launcher_*.jar"));
-        assertTrue(script.contains("-configuration \"$JDTLS_DIR/config_linux\""));
+        assertTrue(script.contains("-Dosgi.sharedConfiguration.area=\"$JDTLS_DIR/config_linux\""));
+        assertTrue(script.contains("-Dosgi.sharedConfiguration.area.readOnly=true"));
+        assertTrue(script.contains("-Dosgi.configuration.cascaded=true"));
+        assertTrue(script.contains("-Dosgi.checkConfiguration=true"));
         assertTrue(script.contains("-data \"$DATA\""));
         assertTrue(script.contains("exec \"$JAVA_BIN\""));
         assertTrue(script.contains("--add-modules=ALL-SYSTEM"));

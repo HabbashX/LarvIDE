@@ -71,13 +71,16 @@ public final class JdtlsSetup {
             "  -Declipse.application=org.eclipse.jdt.ls.core.id1 \\",
             "  -Dosgi.bundles.defaultStartLevel=4 \\",
             "  -Declipse.product=org.eclipse.jdt.ls.core.product \\",
+            "  -Dosgi.checkConfiguration=true \\",
+            "  -Dosgi.sharedConfiguration.area=\"$JDTLS_DIR/config_linux\" \\",
+            "  -Dosgi.sharedConfiguration.area.readOnly=true \\",
+            "  -Dosgi.configuration.cascaded=true \\",
             "  -Dlog.level=WARNING \\",
             "  -Xmx768m \\",
             "  --add-modules=ALL-SYSTEM \\",
             "  --add-opens java.base/java.util=ALL-UNNAMED \\",
             "  --add-opens java.base/java.lang=ALL-UNNAMED \\",
             "  -jar \"$LAUNCHER\" \\",
-            "  -configuration \"$JDTLS_DIR/config_linux\" \\",
             "  -data \"$DATA\" \"$@\""));
     }
 
