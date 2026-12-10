@@ -117,7 +117,9 @@ final class EditorTabsController {
         if (activity.editorFragment.isAdded()) return;
         activity.getSupportFragmentManager().beginTransaction()
             .replace(R.id.editorContainer, activity.editorFragment, "editor")
-            .commit();
+            // Opening a file or intent can race onSaveInstanceState on phones;
+            // losing this restore-type transaction is safer than killing the IDE.
+            .commitAllowingStateLoss();
     }
 
     void switchToTab(int index) {
