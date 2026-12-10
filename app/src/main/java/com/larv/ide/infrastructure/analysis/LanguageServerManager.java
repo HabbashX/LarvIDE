@@ -312,7 +312,7 @@ public final class LanguageServerManager {
                 Process proc = backend.openLanguageServerProcess(
                     java.util.Arrays.asList(argv), rootPath);
                 server.attach(proc);
-                drainStderr(proc);
+                drainStderr(proc, server);
                 JsonObject init = new JsonObject();
                 init.addProperty("jsonrpc", "2.0");
                 int initId = server.nextId();
@@ -1163,13 +1163,22 @@ public final class LanguageServerManager {
         }
     }
 
-    private void drainStderr(Process proc) {
+    private void drainStderr(Process proc, Server server) {
         Thread t = new Thread(() -> {
             byte[] buf = new byte[2048];
             try (InputStream in = proc.getErrorStream()) {
                 int n;
                 while ((n = in.read(buf)) > 0) {
-                    Log.d(TAG, "stderr: " + new String(buf, 0, n, StandardCharsets.UTF_8).trim());
+                    String text = new String(buf, 0, n, StandardCharsets.UTF_8).trim();
+                    Log.d(TAG, "stderr: " + text);
+                    synchronized (server.stderrTail) {
+                        server.stderrTail.append(text).append('\n');
+                        // Keep only the last few KB: enough for a crash reason.
+                        if (server.stderrTail.length() > 4096) {
+                            server.stderrTail.delete(0,
+                                server.stderrTail.length() - 4096);
+                        }
+                    }
                 }
             } catch (Exception ignored) {
             }
@@ -1263,6 +1272,8 @@ public final class LanguageServerManager {
         volatile boolean stopRequested;
         /** First process failure before ready, for an honest LSP panel. */
         volatile String startupError;
+        /** Last stderr lines, so a silent exit can explain itself. */
+        final StringBuilder stderrTail = new StringBuilder();
         int initializeId = -1;
         /** Document the server currently has open (null before the first didOpen). */
         volatile String activeUri;
@@ -1324,7 +1335,15 @@ public final class LanguageServerManager {
                 String line;
                 while (running && (line = stdout.readLine()) != null) {
                     if (line.isEmpty()) continue;
-                    if (!line.toLowerCase().startsWith("content-length:")) continue;
+                    if (!line.toLowerCase().startsWith("content-length:")) {
+                        // Eclipse prints startup errors on stdout; keep them
+                        // instead of discarding the reason the server died.
+                        Log.d(TAG, lang + " stdout: " + line);
+                        synchronized (stderrTail) {
+                            stderrTail.append("[out] ").append(line).append('\n');
+                        }
+                        continue;
+                    }
                     int length = Integer.parseInt(line.substring(line.indexOf(':') + 1).trim());
                     // Skip remaining headers.
                     while ((line = stdout.readLine()) != null && !line.isEmpty()) { }
@@ -1344,11 +1363,21 @@ public final class LanguageServerManager {
                 boolean exitedReady = ready;
                 running = false;
                 ready = false;
+                int exit = -1;
+                try {
+                    if (process != null) exit = process.waitFor();
+                } catch (Exception ignored) {
+                }
                 if (!wasReady && !exitedReady && !stopRequested && wasRunning) {
-                    String message = startupError == null
-                        ? "server exited before initialize"
-                        : startupError;
-                    notifyStatus(this, STATE_FAILED, message);
+                    StringBuilder message = new StringBuilder("server exited before initialize");
+                    if (exit != -1) message.append(" (exit ").append(exit).append(')');
+                    if (startupError != null) message.append(": ").append(startupError);
+                    String tail;
+                    synchronized (stderrTail) {
+                        tail = stderrTail.toString().trim();
+                    }
+                    if (!tail.isEmpty()) message.append("\n").append(tail);
+                    notifyStatus(this, STATE_FAILED, message.toString());
                 } else {
                     notifyStatus(this, STATE_STOPPED, "Language server stopped");
                 }
