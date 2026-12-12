@@ -1,6 +1,7 @@
 package com.larv.ide.infrastructure.packages;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -31,13 +32,30 @@ public class JdtlsSetupTest {
     public void launcherStartsTheEquinoxServerInStdioMode() {
         String script = JdtlsSetup.launcherScript();
         assertTrue(script.contains("org.eclipse.equinox.launcher_*.jar"));
+        // Exactly the official bin/jdtls.py invocation, in the same order.
+        assertTrue(script.contains("-Declipse.application=org.eclipse.jdt.ls.core.id1"));
+        assertTrue(script.contains("-Dosgi.bundles.defaultStartLevel=4"));
+        assertTrue(script.contains("-Declipse.product=org.eclipse.jdt.ls.core.product"));
+        assertTrue(script.contains("-Dosgi.checkConfiguration=true"));
         assertTrue(script.contains("-Dosgi.sharedConfiguration.area=\"$JDTLS_DIR/config_linux\""));
         assertTrue(script.contains("-Dosgi.sharedConfiguration.area.readOnly=true"));
         assertTrue(script.contains("-Dosgi.configuration.cascaded=true"));
-        assertTrue(script.contains("-Dosgi.checkConfiguration=true"));
+        assertTrue(script.contains("-Xms1G"));
         assertTrue(script.contains("-data \"$DATA\""));
         assertTrue(script.contains("exec \"$JAVA_BIN\""));
         assertTrue(script.contains("--add-modules=ALL-SYSTEM"));
+        assertTrue(script.contains("--add-opens java.base/java.util=ALL-UNNAMED"));
+        assertTrue(script.contains("--add-opens java.base/java.lang=ALL-UNNAMED"));
+    }
+
+    @Test
+    public void launcherAddsNoJvmPropertiesBeyondTheOfficialOnes() {
+        String script = JdtlsSetup.launcherScript();
+        // These were tried before and are not in jdtls.py: overriding the
+        // configuration area breaks the cascaded setup (launcher exit 13).
+        assertFalse(script.contains("-Dosgi.configuration.area"));
+        assertFalse(script.contains("-Dlog.level"));
+        assertFalse(script.contains("-Xmx"));
     }
 
     @Test

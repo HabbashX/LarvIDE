@@ -40,6 +40,13 @@ public final class JdtlsSetup {
      * Launcher written to {@code $PREFIX/bin/jdtls}. It finds a Java runtime
      * (the JDK binaries may live under {@code $PREFIX/lib/jvm/*}{\code /bin}),
      * locates the Equinox launcher jar and starts the server in stdio mode.
+     *
+     * <p>The Java invocation mirrors the official {@code bin/jdtls.py} exactly
+     * (same properties, same order, same heap): Eclipse only supports the
+     * read-only shared configuration with a cascaded per-instance area, and
+     * extra {@code -D} overrides make it exit with launcher code 13 before the
+     * LSP handshake. Keeping this text in sync with upstream is the whole
+     * point of this launcher - do not add properties that jdtls.py lacks.</p>
      */
     public static String launcherScript() {
         return String.join("\n", Arrays.asList(
@@ -65,15 +72,14 @@ public final class JdtlsSetup {
             "  echo \"jdtls: server files missing in $JDTLS_DIR. Reinstall from Packages.\" >&2",
             "  exit 1",
             "fi",
-            "DATA=\"${JDTLS_DATA:-$HOME/.jdtls-workspace}\"",
-            "CONFIG=\"$DATA/config\"",
-            "mkdir -p \"$DATA\" \"$CONFIG\"",
+            // Same data location scheme as jdtls.py: one workspace per project.
+            "CACHE=\"${XDG_CACHE_HOME:-$HOME/.cache}/jdtls\"",
+            "DATA=\"${JDTLS_DATA:-$CACHE/$(basename \"$PWD\")}\"",
+            "mkdir -p \"$DATA\"",
             "exec \"$JAVA_BIN\" \\",
-            // Android has no passwd entry for the app uid: without this,
-            // user.home can be \"/\" and OSGi cannot create its area.
+            // Android has no passwd entry for the app uid, so Java's
+            // user.home can be \"?\"; point it at the real home.
             "  -Duser.home=\"$HOME\" \\",
-            "  -Djava.io.tmpdir=/tmp \\",
-            "  -Dosgi.configuration.area=\"$CONFIG\" \\",
             "  -Declipse.application=org.eclipse.jdt.ls.core.id1 \\",
             "  -Dosgi.bundles.defaultStartLevel=4 \\",
             "  -Declipse.product=org.eclipse.jdt.ls.core.product \\",
@@ -81,8 +87,7 @@ public final class JdtlsSetup {
             "  -Dosgi.sharedConfiguration.area=\"$JDTLS_DIR/config_linux\" \\",
             "  -Dosgi.sharedConfiguration.area.readOnly=true \\",
             "  -Dosgi.configuration.cascaded=true \\",
-            "  -Dlog.level=WARNING \\",
-            "  -Xmx768m \\",
+            "  -Xms1G \\",
             "  --add-modules=ALL-SYSTEM \\",
             "  --add-opens java.base/java.util=ALL-UNNAMED \\",
             "  --add-opens java.base/java.lang=ALL-UNNAMED \\",
